@@ -36,6 +36,23 @@ Coordinates use `rNcM` notation:
 
 The solver looks for the easiest available move first. After applying one logical move, it starts again at Level 1. This produces a human-style proof path rather than applying many unrelated advanced eliminations at once.
 
+## Using Tutor
+
+Choose **Tutor** directly below **Hint** to see the first available deduction in the ladder. The prompt above the board names the technique and asks a question. For a placement, work out what goes in the amber cell. For an elimination, work out which candidates the amber cells can lose.
+
+| Highlight | Meaning |
+|---|---|
+| Lavender shading | Rows, columns or boxes involved in the deduction |
+| Teal outline | Cells that establish the pattern |
+| Purple outline | Wing pivot, chain ends or second coloring group |
+| Amber outline | Target of the placement or elimination |
+
+Tutor temporarily hides your pencil marks throughout the highlighted area. Locked Candidates and other single-digit patterns show only the digit being studied. Pairs, triples, wings and chains show the candidates needed to compare the linked cells. Amber targets show candidates before elimination. Placement targets stay blank. Notes outside the pattern remain visible, and your own notes return when the overlay clears.
+
+Selecting a digit, switching tools or changing themes keeps the lesson visible. Editing a cell or pencil mark clears it. The amber outline stays steady when reduced motion is enabled.
+
+After studying an elimination, choose **Tutor** again to build on it. Tutor remembers proven exclusions in memory, independently of pencil marks. It never enters a digit, so a placement repeats until the board changes. Erasing a digit, undoing a move, resetting or resuming the puzzle starts the analysis afresh. If an entry disagrees with the solution, use **Validate** to check the board first.
+
 ---
 
 # Level 1: Direct placements

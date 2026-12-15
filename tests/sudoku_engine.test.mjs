@@ -8,6 +8,7 @@ import {
   countClues,
   countSolutions,
   generatePuzzle,
+  findTutorMove,
   rateByLogicalSolve,
   solveByTechniques,
 } from '../sudoku_engine.js';
@@ -60,6 +61,20 @@ test('difficulty profiles progress across the solver ladder', () => {
 });
 
 for (const [diff, fixture] of Object.entries(CERTIFIED_CASES)) {
+  test(`${diff} Tutor follows the full solver trace without modifying inputs`, () => {
+    const board = grid(fixture.puzzle);
+    const excluded = Array(81).fill(0);
+    for (const expected of solveByTechniques(board).report.trace) {
+      const step = findTutorMove(Object.freeze(board.slice()), Object.freeze(excluded.slice()));
+      assert.equal(step.technique, expected.technique);
+      assert.deepEqual(step.assignments, expected.assignments);
+      assert.deepEqual(step.eliminations, expected.eliminations);
+      for (const { i, mask } of step.eliminations) excluded[i] |= mask;
+      for (const { i, d } of step.assignments) board[i] = d;
+    }
+    assert.deepEqual(board, grid(fixture.solution));
+  });
+
   test(`${diff} fixture is unique and certified without guessing`, () => {
     const puzzle = grid(fixture.puzzle);
     const solution = grid(fixture.solution);
