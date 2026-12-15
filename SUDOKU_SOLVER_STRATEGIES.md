@@ -42,7 +42,7 @@ Choose **Tutor** directly below **Hint** to see the first available deduction in
 
 | Highlight | Meaning |
 |---|---|
-| Blue shading | Rows, columns or boxes involved in the deduction |
+| Lavender shading | Rows, columns or boxes involved in the deduction |
 | Teal outline | Cells that establish the pattern |
 | Purple outline | Wing pivot, chain ends or second coloring group |
 | Amber outline | Target of the placement or elimination |

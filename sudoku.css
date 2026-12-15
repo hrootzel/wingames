@@ -1,5 +1,5 @@
 :root {
-  --tutor-context: rgba(96, 165, 250, .19);
+  --tutor-context: rgba(167, 139, 250, .21);
   --tutor-support: #5eead4;
   --tutor-key: #d8b4fe;
   --tutor-target: #fcd34d;
@@ -57,7 +57,7 @@ body.sudoku {
 }
 
 body.sudoku[data-theme="light"] {
-  --tutor-context: rgba(37, 99, 235, .12);
+  --tutor-context: rgba(124, 78, 226, .14);
   --tutor-support: #00645b;
   --tutor-key: #7024ae;
   --tutor-target: #a15400;
