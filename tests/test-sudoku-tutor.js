@@ -18,9 +18,12 @@ test('Tutor progresses through eliminations without playing a move', async ({ pa
   }
   const saved = () => page.evaluate(() => localStorage.sudoku_save_extreme);
   const original = await saved();
+  const board = page.locator('#board');
+  const mobileBounds = await board.boundingBox();
   for (const name of ['Locked Candidates', 'Locked Candidates', 'X-Wing', 'Two-String Kite', 'XY-Wing']) {
     await action('tutor');
     await expect(page.locator('#tutor-name')).toHaveText(name);
+    expect(await board.boundingBox()).toEqual(mobileBounds);
   }
   expect(await saved()).toBe(original);
   await expect(page.locator('.tutor-key')).toHaveCount(1);
@@ -28,6 +31,7 @@ test('Tutor progresses through eliminations without playing a move', async ({ pa
   await expect(page.locator('.tutor-target')).toHaveText('');
   await action('theme');
   await page.setViewportSize({ width: 1280, height: 800 });
+  const desktopBounds = await board.boundingBox();
   await page.emulateMedia({ reducedMotion: 'reduce' });
   const pulse = await page.locator('.tutor-target').evaluate(el => getComputedStyle(el, '::after').animationName);
   expect(pulse).toBe('none');
@@ -36,9 +40,11 @@ test('Tutor progresses through eliminations without playing a move', async ({ pa
   await expect(page.locator('#tutor')).toBeVisible();
   await page.click('.tutor-target');
   await expect(page.locator('#tutor')).toBeHidden();
+  expect(await board.boundingBox()).toEqual(desktopBounds);
   await expect(page.locator('.tutor-support')).toHaveCount(0);
   await action('tutor');
   await expect(page.locator('#tutor-name')).toHaveText('Naked Single');
+  expect(await board.boundingBox()).toEqual(desktopBounds);
   await expect(page.locator('.tutor-target .value')).toHaveText('');
   await page.click('[data-tool="undo"]');
   await expect(page.locator('#tutor')).toBeHidden();
