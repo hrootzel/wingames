@@ -74,6 +74,21 @@ for (const technique of Object.keys(TECHNIQUE_LEVELS)) {
     const lesson = describeTutorMove(move);
     assert.ok(lesson.name && lesson.prompt && lesson.context.size);
     assert.ok(lesson.targets.size);
+    for (const i of [...lesson.context, ...lesson.support, ...lesson.targets]) {
+      assert.ok(lesson.notes.has(i));
+      assert.equal(lesson.notes.get(i) & ~move.candidates[i], 0);
+      if (lesson.support.has(i)) assert.ok(lesson.notes.get(i));
+      if (!lesson.support.has(i) && !lesson.targets.has(i)) {
+        assert.equal(lesson.notes.get(i), technique === 'hidden-single' ? move.candidates[i] : 0);
+      }
+    }
+    for (const { i } of move.assignments) assert.equal(lesson.notes.get(i), 0);
+    for (const { i, mask } of move.eliminations) {
+      assert.equal(lesson.notes.get(i), lesson.support.has(i) ? move.candidates[i] : mask);
+    }
+    if (technique === 'w-wing') {
+      assert.deepEqual(move.premises.map(i => lesson.notes.get(i)), [3, 3, 1, 1]);
+    }
     if (move.assignments.length) assert.equal(lesson.support.size, 0);
     else assert.ok(lesson.support.size >= 2);
     if (technique === 'xy-wing') {

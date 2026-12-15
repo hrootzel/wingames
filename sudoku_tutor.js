@@ -22,8 +22,40 @@ const lessons = {
 
 const box = i => BOXES[boxIndex(row(i), col(i))];
 
+function tutorNotes(move, context) {
+  const { technique, premises, candidates, assignments, eliminations } = move;
+  // Zero hides player notes. Missing entries preserve notes outside the lesson.
+  const notes = new Map();
+  for (const i of context) notes.set(i, 0);
+  if (assignments.length) {
+    // Compare the other cells in a hidden single's unit without giving away the answer.
+    if (technique === 'hidden-single') {
+      for (const i of premises) notes.set(i, candidates[i]);
+    }
+    for (const { i } of assignments) notes.set(i, 0);
+    return notes;
+  }
+
+  const focus = eliminations[0].mask;
+  for (const i of premises) {
+    let mask = candidates[i];
+    if (technique === 'w-wing') {
+      // The first two cells are matching pairs. The others form the strong link.
+      if (i !== premises[0] && i !== premises[1]) mask &= candidates[premises[0]] & ~focus;
+    } else if (!move.unit && !['xy-wing', 'xyz-wing', 'xy-chain'].includes(technique)) {
+      // Locked candidates, fish, coloring and single-digit chains.
+      mask &= focus;
+    }
+    notes.set(i, mask);
+  }
+  // Show the candidate under consideration before the elimination. Hidden
+  // subsets also need their retained digits because the targets are premises.
+  for (const { i, mask } of eliminations) notes.set(i, (notes.get(i) ?? 0) | mask);
+  return notes;
+}
+
 export function describeTutorMove(move) {
-  const { technique, premises: cells, candidates, assignments, eliminations } = move;
+  const { technique, premises: cells, assignments, eliminations } = move;
   const [name, prompt] = lessons[technique];
   const targets = new Set([...assignments, ...eliminations].map(entry => entry.i));
   const context = new Set();
@@ -76,5 +108,5 @@ export function describeTutorMove(move) {
     }
   }
 
-  return { name, prompt, targets, context, support, keys, candidates };
+  return { name, prompt, targets, context, support, keys, notes: tutorNotes(move, context) };
 }

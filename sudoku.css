@@ -268,7 +268,11 @@ body.sudoku[data-theme="light"] {
   --pattern-color: var(--tutor-key);
 }
 
-.tutor-support .notes {
+.tutor-target:not(.tutor-support) .notes {
+  --pattern-color: var(--tutor-target);
+}
+
+:is(.tutor-support, .tutor-target) .notes {
   color: var(--pattern-color);
   font-weight: 700;
   opacity: 1;

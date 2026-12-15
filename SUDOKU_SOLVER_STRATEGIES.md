@@ -47,7 +47,9 @@ Choose **Tutor** directly below **Hint** to see the first available deduction in
 | Purple outline | Wing pivot, chain ends or second coloring group |
 | Amber outline | Target of the placement or elimination |
 
-Small colored digits show the solver's candidates in supporting cells. Your own notes return when the overlay clears. Selecting a digit, switching tools or changing themes keeps the lesson visible. Editing a cell or pencil mark clears it. The amber outline stays steady when reduced motion is enabled.
+Tutor temporarily hides your pencil marks throughout the highlighted area. Locked Candidates and other single-digit patterns show only the digit being studied. Pairs, triples, wings and chains show the candidates needed to compare the linked cells. Amber targets show candidates before elimination. Placement targets stay blank. Notes outside the pattern remain visible, and your own notes return when the overlay clears.
+
+Selecting a digit, switching tools or changing themes keeps the lesson visible. Editing a cell or pencil mark clears it. The amber outline stays steady when reduced motion is enabled.
 
 After studying an elimination, choose **Tutor** again to build on it. Tutor remembers proven exclusions in memory, independently of pencil marks. It never enters a digit, so a placement repeats until the board changes. Erasing a digit, undoing a move, resetting or resuming the puzzle starts the analysis afresh. If an entry disagrees with the solution, use **Validate** to check the board first.
 

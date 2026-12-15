@@ -316,7 +316,7 @@ function renderBoard() {
     } else {
       valueEl.textContent = '';
       notesEl.style.visibility = 'visible';
-      const mask = tutor?.support.has(i) ? tutor.candidates[i] : gameState.notes[i];
+      const mask = tutor?.notes.get(i) ?? gameState.notes[i];
       for (let d = 1; d <= 9; d++) {
         const span = noteSpans[d];
         span.textContent = hasNote(mask, d) ? String(d) : '';
