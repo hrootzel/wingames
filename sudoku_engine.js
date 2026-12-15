@@ -401,7 +401,7 @@ function techNakedSubset(board, cand, size, technique, level) {
       for (const i of cells) union |= cand[i];
       if (popcount(union) !== size) continue;
       const eliminations = eliminationTargets(board, cand, unit, union, new Set(cells));
-      if (eliminations.length) return makeMove(technique, level, [], eliminations, cells);
+      if (eliminations.length) return { ...makeMove(technique, level, [], eliminations, cells), unit };
     }
   }
   return null;
@@ -428,7 +428,7 @@ function techHiddenSubset(board, cand, size, technique, level) {
         const removed = cand[i] & ~subsetMask;
         if (removed) eliminations.push({ i, mask: removed });
       }
-      if (eliminations.length) return makeMove(technique, level, [], eliminations, cells);
+      if (eliminations.length) return { ...makeMove(technique, level, [], eliminations, cells), unit };
     }
   }
   return null;
@@ -697,7 +697,7 @@ function techSimpleColoring(board, cand) {
           const eliminations = groups[color]
             .filter((i) => board[i] === 0 && (cand[i] & dBit))
             .map((i) => ({ i, mask: dBit }));
-          if (eliminations.length) return makeMove('simple-coloring', 6, [], eliminations, Array.from(colors.keys()));
+          if (eliminations.length) return { ...makeMove('simple-coloring', 6, [], eliminations, Array.from(colors.keys())), groups };
         }
       }
 
@@ -709,7 +709,7 @@ function techSimpleColoring(board, cand) {
         const seesColor1 = groups[1].some((cell) => sees(i, cell));
         if (seesColor0 && seesColor1) eliminations.push({ i, mask: dBit });
       }
-      if (eliminations.length) return makeMove('simple-coloring', 6, [], eliminations, Array.from(colors.keys()));
+      if (eliminations.length) return { ...makeMove('simple-coloring', 6, [], eliminations, Array.from(colors.keys())), groups };
     }
   }
   return null;
@@ -801,6 +801,22 @@ function solvedBoardValid(board) {
   return true;
 }
 
+function firstMove(board, candidates, techniques) {
+  for (const tech of techniques) {
+    const move = tech.find(board, candidates);
+    if (move) return move;
+  }
+  return null;
+}
+
+// Only pass exclusions proved by earlier steps on this board, never player notes.
+export function findTutorMove(board, excluded = []) {
+  const candidates = computeCandidates(board).map((mask, i) => mask & ~excluded[i]);
+  if (!candidateStateValid(board, candidates) || board.every(Boolean)) return null;
+  const move = firstMove(board, candidates, TECHNIQUES);
+  return move && { ...move, candidates };
+}
+
 export function solveByTechniques(puzzle, options = {}) {
   const maxLevel = options.maxLevel ?? 7;
   const collectTrace = options.collectTrace !== false;
@@ -838,11 +854,7 @@ export function solveByTechniques(puzzle, options = {}) {
       break;
     }
 
-    let move = null;
-    for (const tech of allowed) {
-      move = tech.find(board, cand);
-      if (move) break;
-    }
+    const move = firstMove(board, cand, allowed);
     if (!move) {
       report.reason = 'stuck';
       break;

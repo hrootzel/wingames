@@ -1,4 +1,5 @@
-import { PEERS, bit, idx, row, col, generatePuzzle } from './sudoku_engine.js';
+import { PEERS, bit, idx, row, col, generatePuzzle, findTutorMove } from './sudoku_engine.js';
+import { describeTutorMove } from './sudoku_tutor.js';
 
 const DIFFS = ['easy', 'medium', 'hard', 'extreme'];
 const DIFF_LABELS = {
@@ -27,6 +28,9 @@ const keypadEl = document.getElementById('keypad');
 const diffLabelEl = document.getElementById('diff-label');
 const modeLabelEl = document.getElementById('mode-label');
 const statusEl = document.getElementById('status');
+const tutorEl = document.getElementById('tutor');
+let tutor = null;
+const tutorExcluded = Array(81).fill(0);
 const quitBtn = document.getElementById('btn-quit');
 const instructionsBtn = document.getElementById('btn-instructions');
 const settingsToggle = document.getElementById('settings-toggle');
@@ -255,6 +259,34 @@ function renderKeypad() {
   }
 }
 
+function clearTutor(reset = false) {
+  tutor = null;
+  tutorEl.hidden = true;
+  if (reset) tutorExcluded.fill(0);
+}
+
+function showTutor() {
+  if (!gameState) return;
+  const { board, solution } = gameState;
+  if (board.some((v, i) => v && v !== solution[i])) {
+    setStatus('Check your entries with Validate before using Tutor.');
+    return;
+  }
+  const move = findTutorMove(board, tutorExcluded);
+  if (!move) {
+    setStatus(isSolved() ? 'Puzzle solved!' : 'Tutor found no further logical step.');
+    return;
+  }
+  tutor = describeTutorMove(move);
+  // A second request can build on this deduction without writing any notes.
+  for (const { i, mask } of move.eliminations) tutorExcluded[i] |= mask;
+  setStatus('');
+  document.getElementById('tutor-name').textContent = tutor.name;
+  document.getElementById('tutor-prompt').textContent = tutor.prompt;
+  tutorEl.hidden = false;
+  renderBoard();
+}
+
 function renderBoard() {
   if (!gameState) return;
   const activeDigit = gameState.input.mode !== 'eraser' ? gameState.input.digit : null;
@@ -267,7 +299,12 @@ function renderBoard() {
     cell.classList.toggle('revealed', gameState.revealed[i]);
     cell.classList.toggle('error', gameState.errors[i]);
     cell.classList.toggle('selected', gameState.selection && gameState.selection.i === i);
-    cell.classList.toggle('highlight-digit', activeDigit && (value === activeDigit || hasNote(gameState.notes[i], activeDigit)));
+    const matchesDigit = activeDigit && (value === activeDigit || hasNote(gameState.notes[i], activeDigit));
+    cell.classList.toggle('highlight-digit', !tutor && Boolean(matchesDigit));
+    cell.classList.toggle('tutor-context', !!tutor?.context.has(i));
+    cell.classList.toggle('tutor-support', !!tutor?.support.has(i));
+    cell.classList.toggle('tutor-key', !!tutor?.keys.has(i));
+    cell.classList.toggle('tutor-target', !!tutor?.targets.has(i));
 
     const valueEl = valueEls[i];
     const notesEl = notesEls[i];
@@ -279,7 +316,7 @@ function renderBoard() {
     } else {
       valueEl.textContent = '';
       notesEl.style.visibility = 'visible';
-      const mask = gameState.notes[i];
+      const mask = tutor?.support.has(i) ? tutor.candidates[i] : gameState.notes[i];
       for (let d = 1; d <= 9; d++) {
         const span = noteSpans[d];
         span.textContent = hasNote(mask, d) ? String(d) : '';
@@ -344,6 +381,7 @@ function applyInputToCell(i, d, modeOverride) {
     const shouldClear = gameState.board[i] !== 0 || gameState.notes[i] !== 0 || gameState.revealed[i] || gameState.errors[i];
     if (!shouldClear) return;
     pushUndo();
+    if (gameState.board[i]) clearTutor(true);
     gameState.board[i] = 0;
     gameState.notes[i] = 0;
     gameState.revealed[i] = false;
@@ -357,6 +395,7 @@ function applyInputToCell(i, d, modeOverride) {
   if (mode === 'pen') {
     if (gameState.board[i] === d) {
       pushUndo();
+      clearTutor(true);
       gameState.board[i] = 0;
       gameState.notes[i] = 0;
       gameState.revealed[i] = false;
@@ -391,6 +430,7 @@ function applyInputToCell(i, d, modeOverride) {
 }
 
 function afterMove() {
+  clearTutor();
   renderBoard();
   renderKeypad();
   scheduleSave();
@@ -522,6 +562,7 @@ function undoLastMove() {
     setStatus('Nothing to undo.');
     return;
   }
+  clearTutor(true);
   gameState.board = prev.board.slice();
   gameState.notes = prev.notes.slice();
   gameState.revealed = prev.revealed.slice();
@@ -538,6 +579,7 @@ function undoLastMove() {
 }
 
 function resetBoard() {
+  clearTutor(true);
   if (!gameState) return;
   closeWinModal();
   gameState.board = gameState.puzzle.slice();
@@ -557,6 +599,7 @@ function resetBoard() {
 }
 
 function solvePuzzle() {
+  clearTutor(true);
   if (!gameState) return;
   closeWinModal();
   gameState.board = gameState.solution.slice();
@@ -768,6 +811,7 @@ function loadGame(diff) {
 }
 
 function resumeGame(saved) {
+  clearTutor(true);
   closeWinModal();
   const revealed = Array.isArray(saved.revealed) && saved.revealed.length === 81
     ? saved.revealed.map((v) => Boolean(v))
@@ -799,6 +843,7 @@ function resumeGame(saved) {
 }
 
 function startNewGame(diff) {
+  clearTutor(true);
   closeWinModal();
   const result = generatePuzzle(diff);
   gameState = {
@@ -958,9 +1003,15 @@ function attachEvents() {
         return;
       }
       if (action === 'hint') {
+        clearTutor();
+        renderBoard();
         openModal('Reveal a random empty cell?', () => {
           revealHint();
         }, () => {});
+        return;
+      }
+      if (action === 'tutor') {
+        showTutor();
         return;
       }
       if (action === 'validate') {

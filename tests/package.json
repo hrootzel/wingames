@@ -9,7 +9,7 @@
     "test:coin-cascade": "node --test coin_cascade_engine.test.mjs",
     "test:headed": "playwright test --headed",
     "test:ui": "playwright test --ui",
-    "test:sudoku": "node --test sudoku_engine.test.mjs"
+    "test:sudoku": "node --test sudoku_engine.test.mjs sudoku_tutor.test.mjs"
   },
   "devDependencies": {
     "@playwright/test": "^1.40.0"
