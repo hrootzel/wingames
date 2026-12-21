@@ -51,7 +51,7 @@ Tutor proves each step from the board before comparing it with your notes. If a 
 
 Tutor temporarily hides your pencil marks throughout the highlighted area. Locked Candidates and other single-digit patterns show only the digit being studied. Pairs, triples, wings and chains show the candidates needed to compare the linked cells. Amber targets show candidates before elimination. Placement targets stay blank. Notes outside the pattern remain visible, and your own notes return when the overlay clears.
 
-Selecting a digit, switching tools or changing themes keeps the lesson visible. Editing a cell or pencil mark clears it. The amber outline stays steady when reduced motion is enabled.
+The next click or tap anywhere dismisses the lesson. Click the prompt or an empty area of the page to restore your notes without making a move. Controls and board cells still respond normally to that click. The amber outline stays steady when reduced motion is enabled.
 
 After studying an elimination, choose **Tutor** again to build on it. Tutor remembers the eliminations it has shown during play. It never enters a digit, so a placement can repeat until you enter it or update your notes. Erasing a digit, undoing a move, resetting or resuming the puzzle starts the analysis afresh. If an entry disagrees with the solution, use **Validate** to check the board first.
 

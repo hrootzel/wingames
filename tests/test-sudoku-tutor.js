@@ -27,6 +27,10 @@ test('Tutor skips deductions already recorded in a saved puzzle', async ({ page 
     await expect(page.locator(`.tutor-target[data-i="${i}"] .notes`)).toHaveText('6');
   }
   await expect(page.locator('[data-i="48"] .notes')).toHaveText('');
+  await page.click('#tutor-prompt');
+  await expect(page.locator('#tutor')).toBeHidden();
+  await expect(page.locator('.tutor-target, .tutor-support, .tutor-context')).toHaveCount(0);
+  await expect(page.locator('[data-i="48"] .notes')).toHaveText('12');
   expect(await page.evaluate(() => localStorage.sudoku_save_extreme)).toBe(original);
 });
 
@@ -62,16 +66,19 @@ test('Tutor progresses through eliminations without playing a move', async ({ pa
   await expect(notes(37)).toHaveText('7');
   await expect(notes(31)).toHaveText('28');
   await expect(notes(34)).toHaveText('');
-  await action('theme');
   await page.setViewportSize({ width: 1280, height: 800 });
   const desktopBounds = await board.boundingBox();
   await page.emulateMedia({ reducedMotion: 'reduce' });
   const pulse = await page.locator('.tutor-target').evaluate(el => getComputedStyle(el, '::after').animationName);
   expect(pulse).toBe('none');
+  await page.click('#screen-game h1');
+  await expect(page.locator('#tutor')).toBeHidden();
+  expect(await board.boundingBox()).toEqual(desktopBounds);
+  expect(await saved()).toBe(original);
+  await action('theme');
   await page.click('[data-tool="pencil"]');
   await page.click('[data-digit="3"]');
-  await expect(page.locator('#tutor')).toBeVisible();
-  await page.click('.tutor-target');
+  await page.click('[data-i="37"]');
   await expect(page.locator('#tutor')).toBeHidden();
   expect(await board.boundingBox()).toEqual(desktopBounds);
   await expect(page.locator('.tutor-support')).toHaveCount(0);
@@ -84,6 +91,7 @@ test('Tutor progresses through eliminations without playing a move', async ({ pa
   await expect(page.locator('.tutor-target .value')).toHaveText('');
   await page.click('[data-tool="undo"]');
   await expect(page.locator('#tutor')).toBeHidden();
+  await expect(notes(37)).toHaveText('123456789');
   await action('tutor');
   await expect(page.locator('#tutor-name')).toHaveText('Locked Candidates');
   await action('hint');

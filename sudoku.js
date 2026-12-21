@@ -927,6 +927,13 @@ function onPickDifficulty(diff) {
 }
 
 function attachEvents() {
+  // Capture before the menu handler so the click opening Tutor can't dismiss it.
+  document.addEventListener('click', () => {
+    if (!tutor) return;
+    clearTutor();
+    renderBoard();
+  }, { capture: true });
+
   document.addEventListener('keydown', handleKeyDown);
   quitBtn.addEventListener('click', () => {
     window.location.href = 'index.html';
@@ -1005,8 +1012,6 @@ function attachEvents() {
         return;
       }
       if (action === 'hint') {
-        clearTutor();
-        renderBoard();
         openModal('Reveal a random empty cell?', () => {
           revealHint();
         }, () => {});
