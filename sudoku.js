@@ -272,9 +272,11 @@ function showTutor() {
     setStatus('Check your entries with Validate before using Tutor.');
     return;
   }
-  const move = findTutorMove(board, tutorExcluded);
+  const move = findTutorMove(board, tutorExcluded, gameState.notes);
   if (!move) {
-    setStatus(isSolved() ? 'Puzzle solved!' : 'Tutor found no further logical step.');
+    clearTutor();
+    renderBoard();
+    setStatus(isSolved() ? 'Puzzle solved!' : 'No new deduction found. Check your notes and enter any confirmed singles.');
     return;
   }
   tutor = describeTutorMove(move);
@@ -925,6 +927,13 @@ function onPickDifficulty(diff) {
 }
 
 function attachEvents() {
+  // Capture before the menu handler so the click opening Tutor can't dismiss it.
+  document.addEventListener('click', () => {
+    if (!tutor) return;
+    clearTutor();
+    renderBoard();
+  }, { capture: true });
+
   document.addEventListener('keydown', handleKeyDown);
   quitBtn.addEventListener('click', () => {
     window.location.href = 'index.html';
@@ -1003,8 +1012,6 @@ function attachEvents() {
         return;
       }
       if (action === 'hint') {
-        clearTutor();
-        renderBoard();
         openModal('Reveal a random empty cell?', () => {
           revealHint();
         }, () => {});

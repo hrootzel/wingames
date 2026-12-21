@@ -38,7 +38,9 @@ The solver looks for the easiest available move first. After applying one logica
 
 ## Using Tutor
 
-Choose **Tutor** directly below **Hint** to see the first available deduction in the ladder. The prompt above the board names the technique and asks a question. For a placement, work out what goes in the amber cell. For an elimination, work out which candidates the amber cells can lose.
+Choose **Tutor** directly below **Hint** to see the easiest deduction you haven't already recorded. The prompt above the board names the technique and asks a question. For a placement, work out what goes in the amber cell. For an elimination, work out which candidates the amber cells can lose.
+
+Tutor proves each step from the board before comparing it with your notes. If a cell has pencil marks, Tutor skips proven eliminations for digits already absent from those marks. It checks for easier steps again after each such elimination. A cell without notes is treated as unmarked. Tutor also skips a placement if the correct digit is already the cell's only pencil mark. It never uses a pencil mark as proof that a digit belongs in a cell.
 
 | Highlight | Meaning |
 |---|---|
@@ -49,9 +51,9 @@ Choose **Tutor** directly below **Hint** to see the first available deduction in
 
 Tutor temporarily hides your pencil marks throughout the highlighted area. Locked Candidates and other single-digit patterns show only the digit being studied. Pairs, triples, wings and chains show the candidates needed to compare the linked cells. Amber targets show candidates before elimination. Placement targets stay blank. Notes outside the pattern remain visible, and your own notes return when the overlay clears.
 
-Selecting a digit, switching tools or changing themes keeps the lesson visible. Editing a cell or pencil mark clears it. The amber outline stays steady when reduced motion is enabled.
+The next click or tap anywhere dismisses the lesson. Click the prompt or an empty area of the page to restore your notes without making a move. Controls and board cells still respond normally to that click. The amber outline stays steady when reduced motion is enabled.
 
-After studying an elimination, choose **Tutor** again to build on it. Tutor remembers proven exclusions in memory, independently of pencil marks. It never enters a digit, so a placement repeats until the board changes. Erasing a digit, undoing a move, resetting or resuming the puzzle starts the analysis afresh. If an entry disagrees with the solution, use **Validate** to check the board first.
+After studying an elimination, choose **Tutor** again to build on it. Tutor remembers the eliminations it has shown during play. It never enters a digit, so a placement can repeat until you enter it or update your notes. Erasing a digit, undoing a move, resetting or resuming the puzzle starts the analysis afresh. If an entry disagrees with the solution, use **Validate** to check the board first.
 
 ---
 

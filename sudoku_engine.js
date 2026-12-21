@@ -314,16 +314,17 @@ function applyMove(board, cand, move) {
   return candidateStateValid(board, cand);
 }
 
-function techNakedSingle(board, cand) {
+function techNakedSingle(board, cand, skipPlacement) {
   for (let i = 0; i < 81; i++) {
     if (board[i] === 0 && popcount(cand[i]) === 1) {
-      return makeMove('naked-single', 1, [{ i, d: firstDigit(cand[i]) }]);
+      const d = firstDigit(cand[i]);
+      if (!skipPlacement?.(i, d)) return makeMove('naked-single', 1, [{ i, d }]);
     }
   }
   return null;
 }
 
-function techHiddenSingle(board, cand) {
+function techHiddenSingle(board, cand, skipPlacement) {
   for (const unit of UNITS) {
     for (let d = 1; d <= 9; d++) {
       const dBit = bit(d);
@@ -336,7 +337,9 @@ function techHiddenSingle(board, cand) {
           if (count > 1) break;
         }
       }
-      if (count === 1) return makeMove('hidden-single', 1, [{ i: found, d }], [], unit);
+      if (count === 1 && !skipPlacement?.(found, d)) {
+        return makeMove('hidden-single', 1, [{ i: found, d }], [], unit);
+      }
     }
   }
   return null;
@@ -801,20 +804,37 @@ function solvedBoardValid(board) {
   return true;
 }
 
-function firstMove(board, candidates, techniques) {
+function firstMove(board, candidates, techniques, skipPlacement) {
   for (const tech of techniques) {
-    const move = tech.find(board, candidates);
+    const move = tech.find(board, candidates, skipPlacement);
     if (move) return move;
   }
   return null;
 }
 
 // Only pass exclusions proved by earlier steps on this board, never player notes.
-export function findTutorMove(board, excluded = []) {
+export function findTutorMove(board, excluded = [], notes = []) {
   const candidates = computeCandidates(board).map((mask, i) => mask & ~excluded[i]);
-  if (!candidateStateValid(board, candidates) || board.every(Boolean)) return null;
-  const move = firstMove(board, candidates, TECHNIQUES);
-  return move && { ...move, candidates };
+  if (board.every(Boolean)) return null;
+  const alreadyPenciled = (i, d) => notes[i] === bit(d);
+  while (candidateStateValid(board, candidates)) {
+    const move = firstMove(board, candidates, TECHNIQUES, alreadyPenciled);
+    if (!move) return null;
+
+    // Only skip eliminations the solver has just proved. An empty note grid
+    // in a cell gives no information about what the player has ruled out.
+    let skipped = false;
+    for (const { i, mask } of move.eliminations) {
+      const known = notes[i] && (mask & ~notes[i] & candidates[i]);
+      if (known) {
+        candidates[i] &= ~known;
+        skipped = true;
+      }
+    }
+    // Each retry removes at least one candidate and may unlock an easier step.
+    if (!skipped) return { ...move, candidates };
+  }
+  return null;
 }
 
 export function solveByTechniques(puzzle, options = {}) {
