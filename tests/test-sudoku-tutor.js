@@ -1,18 +1,37 @@
 import { test, expect } from '@playwright/test';
 
-test('Tutor progresses through eliminations without playing a move', async ({ page }) => {
+async function resumePuzzle(page, noteOverrides = {}) {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/sudoku.html');
-  await page.evaluate(() => {
+  await page.evaluate(overrides => {
     const board = Array.from('680534002950862003243791800304009500106350000598040030862973100419005300735410009', Number);
     const solution = Array.from('681534792957862413243791856374289561126357984598146237862973145419625378735418629', Number);
     localStorage.sudoku_save_extreme = JSON.stringify({
       diff: 'extreme', board, solution, puzzle: board, fixed: board.map(Boolean),
-      notes: board.map(value => value ? 0 : 511),
+      notes: board.map((value, i) => value ? 0 : (overrides[i] ?? 511)),
     });
-  });
+  }, noteOverrides);
   await page.click('[data-diff="extreme"]');
   await page.click('#modal-no');
+}
+
+test('Tutor skips deductions already recorded in a saved puzzle', async ({ page }) => {
+  const mask = (...digits) => digits.reduce((total, d) => total | (1 << (d - 1)), 0);
+  await resumePuzzle(page, { 34: mask(2, 6, 7, 8), 70: mask(6, 7, 8), 48: mask(1, 2) });
+  const original = await page.evaluate(() => localStorage.sudoku_save_extreme);
+  await page.click('#settings-toggle');
+  await page.click('[data-action="tutor"]');
+  await expect(page.locator('#tutor-name')).toHaveText('X-Wing');
+  await expect(page.locator('.tutor-target')).toHaveCount(2);
+  for (const i of [53, 79]) {
+    await expect(page.locator(`.tutor-target[data-i="${i}"] .notes`)).toHaveText('6');
+  }
+  await expect(page.locator('[data-i="48"] .notes')).toHaveText('');
+  expect(await page.evaluate(() => localStorage.sudoku_save_extreme)).toBe(original);
+});
+
+test('Tutor progresses through eliminations without playing a move', async ({ page }) => {
+  await resumePuzzle(page);
   async function action(name) {
     await page.click('#settings-toggle');
     await page.click(`[data-action="${name}"]`);

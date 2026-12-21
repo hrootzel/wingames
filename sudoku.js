@@ -272,9 +272,11 @@ function showTutor() {
     setStatus('Check your entries with Validate before using Tutor.');
     return;
   }
-  const move = findTutorMove(board, tutorExcluded);
+  const move = findTutorMove(board, tutorExcluded, gameState.notes);
   if (!move) {
-    setStatus(isSolved() ? 'Puzzle solved!' : 'Tutor found no further logical step.');
+    clearTutor();
+    renderBoard();
+    setStatus(isSolved() ? 'Puzzle solved!' : 'No new deduction found. Check your notes and enter any confirmed singles.');
     return;
   }
   tutor = describeTutorMove(move);

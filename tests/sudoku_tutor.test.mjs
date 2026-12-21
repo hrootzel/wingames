@@ -4,7 +4,7 @@ import { ALL_MASK, ROWS, COLS, bit, findTutorMove, TECHNIQUE_LEVELS } from '../s
 import { describeTutorMove } from '../sudoku_tutor.js';
 
 // Isolate a pattern by restricting candidate masks on an otherwise open grid.
-function pattern(configure) {
+function pattern(configure, notes) {
   const excluded = Array(81).fill(0);
   function only(i, digits) {
     excluded[i] = ALL_MASK ^ digits.reduce((mask, d) => mask | bit(d), 0);
@@ -15,7 +15,7 @@ function pattern(configure) {
     });
   }
   configure(only, restrict);
-  return findTutorMove(Array(81).fill(0), excluded);
+  return findTutorMove(Array(81).fill(0), excluded, notes);
 }
 
 const examples = {
@@ -98,6 +98,45 @@ for (const technique of Object.keys(TECHNIQUE_LEVELS)) {
     }
   });
 }
+
+test('Tutor skips recorded eliminations and narrows a partially recorded X-Wing', () => {
+  const board = Array.from('680534002950862003243791800304009500106350000598040030862973100419005300735410009', Number);
+  const notes = Array(81).fill(0);
+  notes[34] = bit(2) | bit(6) | bit(7) | bit(8);
+  notes[70] = bit(6) | bit(7) | bit(8);
+  notes[48] = bit(1) | bit(2);
+  notes[53] = bit(1) | bit(6) | bit(7);
+  const move = findTutorMove(Object.freeze(board), Object.freeze([]), Object.freeze(notes));
+  assert.equal(move.technique, 'x-wing');
+  assert.deepEqual(move.eliminations, [{ i: 53, mask: bit(6) }, { i: 79, mask: bit(6) }]);
+  const lesson = describeTutorMove(move);
+  assert.equal(lesson.targets.has(48), false);
+  assert.equal(lesson.notes.get(48), 0);
+  assert.equal(lesson.notes.get(53), bit(6));
+});
+
+test('Tutor filters individual digits without trusting missing or incorrect pencil marks', () => {
+  const notes = Array(81).fill(0);
+  notes[0] = bit(9); // Incorrect note in a supporting cell
+  notes[1] = bit(2) | bit(3);
+  const move = pattern(examples['naked-pair'], notes);
+  assert.equal(move.technique, 'naked-pair');
+  assert.equal(move.candidates[0], bit(1) | bit(2));
+  assert.equal(move.candidates[1], ALL_MASK & ~bit(1));
+  assert.equal(describeTutorMove(move).notes.get(1), bit(2));
+});
+
+test('Tutor skips only matching sole pencil marks for singles', () => {
+  const twoSingles = only => {
+    only(0, [1]);
+    only(4, [2]);
+  };
+  assert.equal(pattern(twoSingles, [bit(1)]).assignments[0].i, 4);
+  assert.equal(pattern(twoSingles, [bit(9)]).assignments[0].i, 0);
+  assert.equal(pattern(twoSingles, [bit(1) | bit(2)]).assignments[0].i, 0);
+  const board = Array.from('081534792957862413243791856374289561126357984598146237862973145419625378735418629', Number);
+  assert.equal(findTutorMove(board, [], [bit(6)]), null);
+});
 
 test('Tutor stops on invalid, solved or stuck boards', () => {
   const blank = Array(81).fill(0);
