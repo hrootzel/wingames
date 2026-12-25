@@ -1,0 +1,197 @@
+/* The desktop shell retains its original layout when the touch pad is hidden. */
+#app[hidden], .pair-touch[hidden], .pair-touch [hidden] { display: none; }
+.gs-surface canvas, .pair-play canvas, .pair-buttons button {
+  touch-action: none;
+  -webkit-touch-callout: none;
+}
+
+.pair-touch {
+  --accent: #76f2be;
+  --panel: #142937;
+  display: grid;
+  grid-template:
+    "info info" auto
+    "play play" minmax(0, 1fr)
+    "message message" auto
+    "move turn" auto / 1fr 1fr;
+  position: relative;
+  height: 100vh;
+  height: 100dvh;
+  gap: 5px 10px;
+  padding: max(5px, env(safe-area-inset-top)) max(6px, env(safe-area-inset-right))
+           max(8px, env(safe-area-inset-bottom)) max(6px, env(safe-area-inset-left));
+  background: radial-gradient(ellipse at top, #183e43, #08121f 85%);
+  font-family: "Segoe UI", sans-serif;
+  -webkit-tap-highlight-color: transparent;
+}
+.plopplop .pair-touch { --accent: #91eaff; }
+.pill-popper .pair-touch { --accent: #a1bbff; }
+.pair-touch button {
+  min-height: 44px;
+  min-width: 44px;
+  padding: 6px 9px;
+  color: #effbff;
+  border: 1px solid #b4e0ff30;
+  background: linear-gradient(#234158, #172c40);
+  box-shadow: inset 0 -3px #0004, 0 2px 5px #0003;
+  touch-action: manipulation;
+}
+.pair-touch button:hover { transform: none; }
+.pair-info {
+  grid-area: info;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 5px;
+  margin: auto;
+  width: min(100%, 680px);
+}
+.pair-stats .quick-stats {
+  display: grid;
+  grid-template-columns: auto auto;
+  column-gap: 10px;
+  text-align: left;
+  font-size: clamp(11px, 3vw, 15px);
+  font-variant-numeric: tabular-nums;
+  color: #bcd5e4;
+}
+.pair-stats span { color: white; }
+.pair-stats #score { color: var(--accent); }
+.pair-next, .pair-menu, .pair-actions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+}
+.pair-next::before {
+  content: "Next";
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  color: #bbdae7;
+}
+.pair-touch .pair-next .preview-canvas {
+  width: clamp(42px, 12vw, 72px);
+  max-width: none;
+  margin: 0;
+  height: auto;
+}
+.pair-touch .pair-menu button { font-size: 13px; padding-inline: 8px; }
+.pair-play {
+  grid-area: play;
+  container-type: size;
+  display: grid;
+  place-items: center;
+  min-height: 0;
+  min-width: 0;
+}
+.pair-touch .pair-play canvas {
+  width: min(100%, var(--pair-width)) !important;
+  height: auto !important;
+  display: block;
+  max-height: 100%;
+}
+.pair-message {
+  grid-area: message;
+  text-align: center;
+  font-size: 13px;
+  line-height: 18px;
+  color: #bcd5e4;
+}
+.pair-hint:not([hidden]) + #status { display: none; }
+.pair-next .preview-canvas {
+  object-fit: cover;
+}
+.pair-touch .pair-next:has(#next2-canvas) .preview-canvas {
+  height: clamp(48px, 7dvh, 76px);
+  width: clamp(36px, 10vw, 56px);
+}
+.pair-touch .pair-next:has(#next2-canvas) #next2-canvas { opacity: 0.72; }
+.pair-move { grid-area: move; justify-self: start; }
+.pair-turn { grid-area: turn; justify-self: end; }
+.pair-buttons {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: clamp(4px, 1vw, 10px);
+  width: min(100%, 290px);
+}
+.pair-touch .pair-buttons button {
+  padding: 0;
+  height: clamp(54px, 8dvh, 80px);
+  font-size: 30px;
+  font-family: "Segoe UI Symbol", sans-serif;
+  line-height: 1;
+  border-radius: 14px;
+  touch-action: none;
+}
+.pair-buttons small {
+  display: block;
+  font: bold 10px/1.2 "Segoe UI", sans-serif;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+}
+.pair-turn button { color: var(--accent); }
+.pair-turn [data-action="hardDrop"] {
+  color: #ffda91;
+  background: linear-gradient(#533d30, #372725);
+}
+.pair-buttons button.held {
+  background: var(--accent);
+  color: #071a24;
+  transform: translateY(2px);
+}
+.pair-break {
+  position: absolute;
+  z-index: 2;
+  inset: 0;
+  margin: auto;
+  width: min(92%, 390px);
+  height: fit-content;
+  max-height: 80%;
+  overflow: auto;
+  padding: 16px;
+  background: var(--panel);
+  border: 1px solid #aaddff55;
+  box-shadow: 0 8px 32px #0009;
+  border-radius: 16px;
+  font-size: 14px;
+  line-height: 1.4;
+}
+.pair-break h2 { margin: 0; text-align: center; color: var(--accent); }
+.pair-break .tips { margin-bottom: 0; }
+.pair-actions button:first-child,
+.pair-actions button[hidden] + button { background: var(--accent); color: #081a27; }
+
+@media (max-width: 500px) {
+  .pair-next::before { display: none; }
+  .pair-touch .pair-menu button { padding-inline: 5px; font-size: 12px; }
+  .pair-stats .quick-stats { column-gap: 5px; }
+}
+@media (max-width: 370px) {
+  .pair-touch .pair-next .preview-canvas { width: 36px; }
+  .pair-stats .quick-stats > div:has(#pieces) { display: none; }
+}
+@media (orientation: landscape) {
+  .pair-touch {
+    grid-template:
+      "info play message" minmax(0, 1fr)
+      "move play turn" auto / 1fr min(41vw, 58dvh) 1fr;
+  }
+  .pair-info { flex-direction: column; margin: 0; justify-content: center; }
+  .pair-stats .quick-stats { font-size: clamp(11px, 2.1dvh, 16px); }
+  .pair-next::before { display: none; }
+  .pair-touch .pair-next .preview-canvas { width: clamp(44px, 14dvh, 88px); }
+  .pair-message { align-self: center; }
+  .pair-touch .pair-next:has(#next2-canvas) .preview-canvas { width: 40px; }
+  .pair-buttons { align-self: end; }
+  .pair-break { max-height: 94%; }
+}
+@media (orientation: landscape) and (max-width: 640px) {
+  .pair-touch { column-gap: 4px; }
+  .pair-touch .pair-menu button { font-size: 12px; padding-inline: 4px; }
+  .pair-stats .quick-stats { column-gap: 4px; }
+}
+@media (any-pointer: coarse), (max-width: 720px) {
+  body .ms-modal .ms-modal-card { max-height: 92dvh; overflow: auto; }
+  body .ms-modal input, body .ms-modal select { font-size: 16px; }
+}

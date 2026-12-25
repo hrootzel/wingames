@@ -1,3 +1,4 @@
+import { initFallingControls } from './falling_controls.js';
 import { SfxEngine } from './sfx_engine.js';
 import { BANK_PILLPOPPER } from './sfx_bank_pill_popper.js';
 import { roundRect } from './rendering_engine.js';
@@ -209,6 +210,7 @@ function isSettingsOpen() {
 }
 
 function openSettings() {
+  controls.clear();
   syncSettingsUI(settings);
   settingsModal.classList.remove('hidden');
   settingsToggle.setAttribute('aria-expanded', 'true');
@@ -441,7 +443,7 @@ function spawnCapsule() {
   game.nextSpec = nextCapsuleSpec();
   if (!canPlaceActive(game.active.aRow, game.active.aCol, game.active.orient)) {
     game.state = GameState.GAME_OVER;
-    game.status = 'Game over. Press R to restart.';
+    game.status = 'Game over. Select New Game or press R.';
     sfx.play(BANK_PILLPOPPER, 'gameOver');
     return;
   }
@@ -882,6 +884,7 @@ function startStage(level) {
 }
 
 function newGame() {
+  controls.clear();
   const seed = (Date.now() >>> 0) ^ (Math.random() * 0xffffffff);
   game.rng = makeRng(seed);
   game.score = 0;
@@ -1041,14 +1044,6 @@ function draw(alpha) {
   updateHud();
 }
 
-function preventArrowScroll(ev) {
-  const tag = ev.target && ev.target.tagName;
-  if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return;
-  if (ev.key === 'ArrowDown' || ev.key === 'Down') {
-    ev.preventDefault();
-  }
-}
-
 function stepGame(dt) {
   if (game.state === GameState.GAME_OVER) {
     game.input.clearPressed();
@@ -1081,6 +1076,7 @@ function stepGame(dt) {
 }
 
 function togglePause() {
+  controls.clear();
   if (game.state === GameState.GAME_OVER || game.state === GameState.STAGE_CLEAR) return;
   const next = !game.paused;
   if (next) {
@@ -1093,109 +1089,21 @@ function togglePause() {
   pauseBtn.textContent = game.paused ? 'Resume' : 'Pause';
 }
 
-function handleKeyDown(ev) {
-  const tag = ev.target && ev.target.tagName;
-  if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return;
-  const key = ev.key.toLowerCase();
-  if (ev.repeat) {
-    if (key === 'arrowdown') {
-      ev.preventDefault();
-    }
-    return;
-  }
-  unlockAudio();
-  if (isSettingsOpen()) return;
-  if (key === 'arrowleft' || key === 'a') {
-    if (!game.input.held.left) {
-      game.input.held.left = true;
-      game.horVelocity = 0;
-      if (game.active) {
-        tryMoveActive(0, -1);
-        sfx.play(BANK_PILLPOPPER, 'move');
-      }
-    }
-    ev.preventDefault();
-    return;
-  }
-  if (key === 'arrowright' || key === 'd') {
-    if (!game.input.held.right) {
-      game.input.held.right = true;
-      game.horVelocity = 0;
-      if (game.active) {
-        tryMoveActive(0, 1);
-        sfx.play(BANK_PILLPOPPER, 'move');
-      }
-    }
-    ev.preventDefault();
-    return;
-  }
-  if (key === 'arrowdown' || key === 's') {
-    game.input.held.down = true;
-    ev.preventDefault();
-    return;
-  }
-  if (key === 'arrowup' || key === 'x' || key === 'w') {
-    game.input.pressed.rotateCCW = true;
-    ev.preventDefault();
-    return;
-  }
-  if (key === 'z' || key === 'q') {
-    game.input.pressed.rotate = true;
-    ev.preventDefault();
-    return;
-  }
-  if (key === ' ') {
-    game.input.pressed.hardDrop = true;
-    ev.preventDefault();
-    return;
-  }
-  if (key === 'p') {
-    togglePause();
-    ev.preventDefault();
-    return;
-  }
-  if (key === 'r') {
-    newGame();
-    ev.preventDefault();
-  }
-}
-
 function unlockAudio() {
   if (audioUnlocked) return;
   audioUnlocked = true;
   sfx.unlock();
 }
 
-function handleKeyUp(ev) {
-  const key = ev.key.toLowerCase();
-  if (key === 'arrowleft' || key === 'a') {
-    game.input.held.left = false;
-    if (!game.input.held.left && !game.input.held.right) {
-      game.horVelocity = 0;
-    }
-    ev.preventDefault();
-  }
-  if (key === 'arrowright' || key === 'd') {
-    game.input.held.right = false;
-    if (!game.input.held.left && !game.input.held.right) {
-      game.horVelocity = 0;
-    }
-    ev.preventDefault();
-  }
-  if (key === 'arrowdown' || key === 's') {
-    game.input.held.down = false;
-    ev.preventDefault();
-  }
-}
-
 function loop() {
   let last = performance.now();
   let acc = 0;
   function frame(now) {
-    acc += now - last;
+    acc += Math.min(100, now - last);
     last = now;
     while (acc >= FIXED_DT) {
       stepGame(FIXED_DT);
+      controls.update();
       acc -= FIXED_DT;
     }
     draw(acc / FIXED_DT);
@@ -1204,9 +1112,22 @@ function loop() {
   requestAnimationFrame(frame);
 }
 
-document.addEventListener('keydown', preventArrowScroll, { passive: false });
-document.addEventListener('keydown', handleKeyDown);
-document.addEventListener('keyup', handleKeyUp);
+const controls = initFallingControls({
+  canvas, game, view, GameState, togglePause, newGame, unlockAudio,
+  isSettingsOpen,
+  clockwise: 'rotateCCW',
+  counterclockwise: 'rotate',
+  extraKeys: { w: 'cw' },
+  move(dc) {
+    if (!tryMoveActive(0, dc)) return false;
+    sfx.play(BANK_PILLPOPPER, 'move');
+    return true;
+  },
+  resetRepeat() {
+    game.horVelocity = 0;
+  },
+});
+
 newBtn.addEventListener('click', () => newGame());
 pauseBtn.addEventListener('click', () => togglePause());
 settingsToggle.addEventListener('click', () => openSettings());
@@ -1226,6 +1147,7 @@ document.addEventListener('keydown', (ev) => {
 });
 document.addEventListener('pointerdown', unlockAudio, { once: true });
 
+setupView();
 syncSettingsUI(settings);
 initGameShell({
   shellEl: '.pill-stage-area',

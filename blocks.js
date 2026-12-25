@@ -1,3 +1,4 @@
+import { initFallingControls } from './falling_controls.js';
 import { SfxEngine } from './sfx_engine.js';
 import { BANK_BLOCKS } from './sfx_bank_blocks.js';
 import { initGameShell } from './game-shell.js';
@@ -131,9 +132,9 @@ let shellKey = '';
 function makeInput() {
   return {
     held: { left: false, right: false, down: false },
-    pressed: { rotate: false, rotateCCW: false, hardDrop: false },
+    pressed: { rotateCW: false, rotateCCW: false, hardDrop: false },
     clearPressed() {
-      this.pressed.rotate = false;
+      this.pressed.rotateCW = false;
       this.pressed.rotateCCW = false;
       this.pressed.hardDrop = false;
     },
@@ -183,6 +184,7 @@ function playSfx(name, payload) {
 }
 
 function toNumber(value, fallback) {
+  if (value == null || value === '') return fallback;
   const num = Number(value);
   return Number.isFinite(num) ? num : fallback;
 }
@@ -194,8 +196,8 @@ function readStoredBool(key, fallback) {
 }
 
 function sanitizeSettings(next) {
-  const w = clamp(toNumber(next.w, DEFAULT_SETTINGS.w), 6, 24);
-  const h = clamp(toNumber(next.h, DEFAULT_SETTINGS.h), 12, 40);
+  const w = clamp(Math.round(toNumber(next.w, DEFAULT_SETTINGS.w)), 6, 24);
+  const h = clamp(Math.round(toNumber(next.h, DEFAULT_SETTINGS.h)), 12, 40);
   const showPreview =
     typeof next.showPreview === 'boolean' ? next.showPreview : DEFAULT_SETTINGS.showPreview;
   const enabledSizes = {
@@ -280,7 +282,7 @@ function normalizeCells(cells) {
   return cells.map((c) => ({ x: c.x - minX, y: c.y - minY }));
 }
 
-function rotateCellsCW(cells) {
+function rotateCellsCCW(cells) {
   const rotated = cells.map((c) => ({ x: c.y, y: -c.x }));
   return normalizeCells(rotated);
 }
@@ -296,7 +298,7 @@ function buildCatalog(basePieces) {
   return basePieces.map((piece) => {
     const rots = [normalizeCells(piece.cells)];
     for (let i = 1; i < 4; i += 1) {
-      rots.push(rotateCellsCW(rots[i - 1]));
+      rots.push(rotateCellsCCW(rots[i - 1]));
     }
     const unique = [];
     const seen = new Set();
@@ -681,10 +683,11 @@ function stepGame() {
     return;
   }
 
-  if (input.pressed.rotate) {
+  // Rotation indices increase counterclockwise in screen coordinates.
+  if (input.pressed.rotateCCW) {
     if (tryRotate(1)) playSfx('rotate');
   }
-  if (input.pressed.rotateCCW) {
+  if (input.pressed.rotateCW) {
     if (tryRotate(-1)) playSfx('rotate');
   }
   if (input.pressed.hardDrop) {
@@ -733,6 +736,7 @@ function updateEffects() {
 }
 
 function updateView() {
+  controls.resize();
   const pad = 16;
   const cell = Math.floor(
     Math.min(
@@ -936,6 +940,7 @@ function updateHud() {
 }
 
 function updatePreviewStatus() {
+  previewCanvas.hidden = !state.settings?.showPreview;
   if (!state.settings || !state.settings.showPreview) {
     if (previewBoxEl) previewBoxEl.classList.add('hidden');
     previewStatusEl.textContent = 'Preview off.';
@@ -973,11 +978,12 @@ function applySettingsFromUI() {
   settings = next;
   saveSettings(settings);
   syncSettingsUI(settings);
-  startNewGame({ ...settings, enabledSizes: { ...settings.enabledSizes } });
+  startNewGame(settings);
   return true;
 }
 
 function startNewGame(settings) {
+  controls.clear();
   state.settings = { ...settings, enabledSizes: { ...settings.enabledSizes } };
   state.board = makeBoard(settings.w, settings.h);
   state.nextQueue = [];
@@ -999,6 +1005,7 @@ function startNewGame(settings) {
   pauseBtn.textContent = 'Pause';
   resetRng();
   ensureGameShell();
+  updateView();
   refillQueue();
   spawnNextPiece();
   updatePreviewStatus();
@@ -1006,6 +1013,7 @@ function startNewGame(settings) {
 }
 
 function togglePause() {
+  controls.clear();
   if (state.over) return;
   const next = !state.paused;
   if (next) {
@@ -1023,6 +1031,7 @@ function isSettingsOpen() {
 }
 
 function openSettings() {
+  controls.clear();
   syncSettingsUI(settings);
   settingsModal.classList.remove('hidden');
   settingsToggle.setAttribute('aria-expanded', 'true');
@@ -1033,102 +1042,34 @@ function closeSettings() {
   settingsToggle.setAttribute('aria-expanded', 'false');
 }
 
-function preventArrowScroll(ev) {
-  const tag = ev.target && ev.target.tagName;
-  if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return;
-  if (ev.key === 'ArrowDown' || ev.key === 'Down') {
-    ev.preventDefault();
-  }
-}
-
-function handleKeyDown(ev) {
-  const tag = ev.target && ev.target.tagName;
-  if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return;
-  unlockAudio();
-  if (isSettingsOpen()) return;
-  const key = ev.key.toLowerCase();
-  if (ev.repeat) {
-    if (key === 'arrowdown') ev.preventDefault();
-    return;
-  }
-
-  if (key === 'arrowleft' || key === 'a') {
-    input.held.left = true;
-    if (!state.paused && !state.over) {
-      state.dasDir = -1;
-      state.dasCounter = 0;
-      state.arrCounter = 0;
-      tryShift(-1);
-    }
-    ev.preventDefault();
-    return;
-  }
-  if (key === 'arrowright' || key === 'd') {
-    input.held.right = true;
-    if (!state.paused && !state.over) {
-      state.dasDir = 1;
-      state.dasCounter = 0;
-      state.arrCounter = 0;
-      tryShift(1);
-    }
-    ev.preventDefault();
-    return;
-  }
-  if (key === 'arrowdown' || key === 's') {
-    input.held.down = true;
-    ev.preventDefault();
-    return;
-  }
-  if (key === 'arrowup' || key === 'z' || key === 'w') {
-    input.pressed.rotate = true;
-    ev.preventDefault();
-    return;
-  }
-  if (key === 'x' || key === 'q') {
-    input.pressed.rotateCCW = true;
-    ev.preventDefault();
-    return;
-  }
-  if (key === ' ') {
-    input.pressed.hardDrop = true;
-    ev.preventDefault();
-    return;
-  }
-  if (key === 'p') {
-    togglePause();
-    ev.preventDefault();
-    return;
-  }
-  if (key === 'r') {
-    startNewGame({ ...settings, enabledSizes: { ...settings.enabledSizes } });
-    ev.preventDefault();
-  }
-}
-
-function handleKeyUp(ev) {
-  const key = ev.key.toLowerCase();
-  if (key === 'arrowleft' || key === 'a') {
-    input.held.left = false;
-    ev.preventDefault();
-  }
-  if (key === 'arrowright' || key === 'd') {
-    input.held.right = false;
-    ev.preventDefault();
-  }
-  if (key === 'arrowdown' || key === 's') {
-    input.held.down = false;
-    ev.preventDefault();
-  }
-}
+const controls = initFallingControls({
+  canvas, game: state, input, cellSize: () => view.cell,
+  isFalling: () => !state.over,
+  isOver: () => state.over,
+  isSettingsOpen, togglePause, unlockAudio,
+  newGame: () => startNewGame(settings),
+  clockwise: 'rotateCW',
+  counterclockwise: 'rotateCCW',
+  extraKeys: { w: 'ccw', arrowup: 'ccw', q: 'cw' },
+  move: tryShift,
+  resetRepeat(direction, starting) {
+    // The first shift is immediate. Prevent handleDAS from shifting again next tick.
+    if (!starting) return;
+    state.dasDir = direction === 'left' ? -1 : 1;
+    state.dasCounter = 0;
+    state.arrCounter = 0;
+  },
+});
 
 function loop() {
   let last = performance.now();
   let acc = 0;
   function frame(now) {
-    acc += now - last;
+    acc += Math.min(100, now - last);
     last = now;
     while (acc >= FIXED_DT) {
       stepGame();
+      controls.update();
       acc -= FIXED_DT;
     }
     render();
@@ -1137,9 +1078,6 @@ function loop() {
   requestAnimationFrame(frame);
 }
 
-document.addEventListener('keydown', preventArrowScroll, { passive: false });
-document.addEventListener('keydown', handleKeyDown);
-document.addEventListener('keyup', handleKeyUp);
 document.addEventListener('pointerdown', unlockAudio, { once: true });
 settingsToggle.addEventListener('click', () => openSettings());
 settingsClose.addEventListener('click', () => closeSettings());
@@ -1157,10 +1095,10 @@ document.addEventListener('keydown', (ev) => {
   }
 });
 newBtn.addEventListener('click', () => {
-  startNewGame({ ...settings, enabledSizes: { ...settings.enabledSizes } });
+  startNewGame(settings);
 });
 pauseBtn.addEventListener('click', () => togglePause());
 
 syncSettingsUI(settings);
-startNewGame({ ...settings, enabledSizes: { ...settings.enabledSizes } });
+startNewGame(settings);
 loop();

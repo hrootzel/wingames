@@ -304,3 +304,17 @@
     grid-template-columns: 1fr;
   }
 }
+
+.blocks-game .pair-touch { --accent: #83dcff; }
+.blocks-game .pair-play #blocks-canvas {
+  border: 0;
+  outline: 1px solid rgba(0, 0, 0, 0.6);
+}
+.blocks-game .pair-next:has(#preview-canvas[hidden]) { display: none; }
+.blocks-game .ms-field, .blocks-game .ms-field input { min-width: 0; }
+.blocks-game .ms-field input { width: 100%; }
+@media (orientation: landscape) {
+  .blocks-game .pair-touch {
+    grid-template-columns: 1fr min(55vw, calc(100vw - 340px)) 1fr;
+  }
+}
