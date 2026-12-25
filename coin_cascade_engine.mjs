@@ -111,7 +111,8 @@ export function applyGravity(board) {
 
 function applyGravityAndRemapActive(board, activeSet) {
   let nextActive = activeSet ? new Set() : null;
-  let movedSet = new Set();
+  const moves = [];
+  const movedSet = new Set();
   for (let c = 0; c < COLS; c++) {
     let write = 0;
     for (let r = 0; r < ROWS; r++) {
@@ -120,6 +121,7 @@ function applyGravityAndRemapActive(board, activeSet) {
         if (nextActive && activeSet.has(cellKey(r, c))) nextActive.add(cellKey(write, c));
         if (write !== r) movedSet.add(cellKey(write, c));
         if (write !== r) {
+          moves.push({ cell, fromR: r, toR: write, c });
           board[write][c] = cell;
           board[r][c] = CELL_EMPTY;
         }
@@ -127,7 +129,7 @@ function applyGravityAndRemapActive(board, activeSet) {
       }
     }
   }
-  return { nextActive, movedSet: movedSet.size > 0 ? movedSet : null };
+  return { moves, nextActive, movedSet: movedSet.size > 0 ? movedSet : null };
 }
 
 function cellKey(r, c) {
@@ -180,7 +182,7 @@ function eraseAllOfTier(board, tier) {
   return count;
 }
 
-export function activateSpecialsOnce(board, activeSet = null) {
+export function activateSpecialsOnce(board, activeSet = null, effects = []) {
   let changed = false;
   let scoreDelta = 0;
   let cleared = 0;
@@ -200,6 +202,7 @@ export function activateSpecialsOnce(board, activeSet = null) {
         let affected = 0;
         if (cell === CELL_PLUS) {
           affected = rankUpAllOfTier(board, tier);
+          if (tier === 5) cleared += affected;
           scoreDelta += DENOM[tier] * affected * 6;
         } else {
           affected = eraseAllOfTier(board, tier);
@@ -208,6 +211,9 @@ export function activateSpecialsOnce(board, activeSet = null) {
         }
         changed = changed || affected > 0;
         specialActivations++;
+        effects.push(cell === CELL_PLUS ? 'plus' : 'minus');
+      } else {
+        effects.push('fizzle');
       }
       board[r][c] = CELL_EMPTY;
     }
@@ -284,7 +290,17 @@ export function applyScoreForStep(conversions, chainStep) {
   return stepPoints;
 }
 
+// Both synchronous callers and the animated game consume the same mutations.
 export function resolveBoard(board, options = {}) {
+  const steps = resolveSteps(board, options);
+  let step;
+  do {
+    step = steps.next();
+  } while (!step.done);
+  return step.value;
+}
+
+export function* resolveSteps(board, options = {}) {
   const scoped = Array.isArray(options.activeCells);
   const useGravity = options.applyGravity !== false;
   let activeSet = scoped ? makeActiveSet(options.activeCells) : null;
@@ -300,6 +316,7 @@ export function resolveBoard(board, options = {}) {
       const grav = applyGravityAndRemapActive(board, scoped ? activeSet : null);
       if (scoped) activeSet = grav.nextActive;
       movedSet = grav.movedSet;
+      if (grav.moves.length) yield { kind: 'gravity', moves: grav.moves };
     }
     const triggerSet = scoped
       ? (() => {
@@ -310,7 +327,9 @@ export function resolveBoard(board, options = {}) {
           return s;
         })()
       : null;
-    const specialResult = activateSpecialsOnce(board, scoped ? triggerSet ?? new Set() : null);
+    const effects = [];
+    const specialResult = activateSpecialsOnce(board, scoped ? triggerSet ?? new Set() : null, effects);
+    if (effects.length) yield { kind: 'special', effects, ...specialResult };
     scoreDelta += specialResult.scoreDelta;
     clearedInResolve += specialResult.cleared;
     specialsInResolve += specialResult.specialActivations;
@@ -326,6 +345,7 @@ export function resolveBoard(board, options = {}) {
       if (useGravity && specialResult.changed) {
         if (scoped) {
           const gravAfterSpecial = applyGravityAndRemapActive(board, activeSet);
+          if (gravAfterSpecial.moves.length) yield { kind: 'gravity', moves: gravAfterSpecial.moves };
           activeSet = gravAfterSpecial.nextActive;
           if (activeSet || gravAfterSpecial.movedSet) {
             const seeded = new Set();
@@ -335,7 +355,8 @@ export function resolveBoard(board, options = {}) {
             continue;
           }
         } else {
-          applyGravity(board);
+          const { moves } = applyGravityAndRemapActive(board, null);
+          if (moves.length) yield { kind: 'gravity', moves };
           continue;
         }
       }
@@ -362,7 +383,7 @@ export function resolveBoard(board, options = {}) {
 
       if (group.tier < 5) {
         const anchor = activeInGroup[0] ?? selectUpgradeSpawn(consumed);
-        spawns.push({ r: anchor[0], c: anchor[1], cell: cellOfTier(group.tier + 1) });
+        spawns.push({ r: anchor[0], c: anchor[1], cell: cellOfTier(group.tier + 1), sources: consumed });
       }
       conversions.push({ tier: group.tier, size: consumed.length });
     }
@@ -383,13 +404,18 @@ export function resolveBoard(board, options = {}) {
       if (r < 0 || r >= ROWS || board[r][spawn.c] !== CELL_EMPTY) r = findTopFreeRow(board, spawn.c);
       if (r < 0) continue;
       board[r][spawn.c] = spawn.cell;
-      placedSpawns.push([r, spawn.c]);
+      placedSpawns.push({ ...spawn, r });
     }
     if (scoped) {
-      activeSet = new Set(placedSpawns.map(([r, c]) => cellKey(r, c)));
+      activeSet = new Set(placedSpawns.map(({ r, c }) => cellKey(r, c)));
       if (activeSet.size === 0) activeSet = null;
     }
-    scoreDelta += applyScoreForStep(conversions, chain);
+    const points = applyScoreForStep(conversions, chain);
+    scoreDelta += points;
+    yield {
+      kind: 'match', chain, points, conversions, placedSpawns,
+      removedCells: toConvert.flatMap(group => group.cells),
+    };
   }
 
   return { chain, clearedInResolve, specialsInResolve, scoreDelta };
@@ -425,6 +451,15 @@ export function throwToColumn(board, handStack, col) {
   }
   handStack.length = 0;
   return { ok: true, overflow: false, placed };
+}
+
+export function previewThrow(board, stack, col) {
+  const copy = cloneBoard(board);
+  const shot = throwToColumn(copy, stack.slice(), col);
+  if (!shot.ok) return shot;
+  const steps = resolveSteps(copy, { activeCells: shot.placed });
+  const first = steps.next().value;
+  return { ...shot, matches: first.kind === 'match' ? first.removedCells : [] };
 }
 
 export function descentStep(board, { rng, level, difficulty, spawnRow = null, resolve = false, applyGravityOnResolve = false } = {}) {
