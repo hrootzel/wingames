@@ -755,11 +755,13 @@ function drawTransfer() {
   const motion = game.fx.transfer;
   if (!motion) return;
   const t = Math.min(1, motion.elapsed / motion.duration);
-  const row = motion.grab ? motion.row + (ROWS - motion.row) * t : ROWS + (motion.row - ROWS) * t;
-  ctx.globalAlpha = motion.grab ? 1 - t : 1;
-  drawCell(row, motion.col, motion.cell);
-  ctx.globalAlpha = 1;
-  if (!motion.grab && t === 1) outline(motion.row, motion.col, '#fff0ad', true);
+  // Keep frequent transfers close to the stack, away from the rest of the column.
+  const fade = motion.grab ? 1 - t : t;
+  const offset = 0.45 * (1 - fade) ** 2;
+  ctx.save();
+  ctx.globalAlpha = fade;
+  drawCell(motion.row + offset, motion.col, motion.cell);
+  ctx.restore();
 }
 
 function drawTextOverlay() {
@@ -826,11 +828,10 @@ function stepGame(dt) {
   const motion = game.fx.transfer;
   if (motion) {
     motion.elapsed += dt;
-    if (motion.elapsed >= motion.duration && !motion.landed) {
-      motion.landed = true;
+    if (motion.elapsed >= motion.duration) {
       if (!motion.grab) playSfx('land');
+      game.fx.transfer = null;
     }
-    if (motion.elapsed >= motion.duration + (motion.grab ? 0 : 50)) game.fx.transfer = null;
   }
   game.fx.phase += dt / 1000;
   game.fx.pulse = Math.max(0, game.fx.pulse - dt / 260);
