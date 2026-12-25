@@ -10,12 +10,22 @@
 <body class="coin-cascade">
   <div id="app">
     <header>
-      <h1>Coin Cascade</h1>
+      <h1><span>Coin</span> Cascade</h1>
       <div class="stat">Score <strong id="score">0</strong></div>
       <div class="stat">Level <strong id="level">1</strong></div>
       <div class="stat">Chain <strong id="chain">0</strong></div>
-      <button id="pause">Pause</button>
-      <button id="settings-toggle" aria-expanded="false" aria-controls="settings-modal" aria-label="Settings" title="Settings">&#9881;</button>
+      <button id="pause" aria-label="Pause" title="Pause">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path class="pause-icon" d="M5 4h5v16H5zM14 4h5v16h-5z"/>
+          <path class="play-icon" d="M6 3l15 9-15 9z"/>
+        </svg>
+      </button>
+      <button id="settings-toggle" aria-expanded="false" aria-controls="settings-modal" aria-label="Settings" title="Settings">
+        <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round">
+          <path d="M10 2h4l.7 2.7 2 .9 2.5-1.1 2.1 3.6-2.1 1.8v4.2l2.1 1.8-2.1 3.6-2.5-1.1-2 .9L14 22h-4l-.7-2.7-2-.9-2.5 1.1-2.1-3.6 2.1-1.8V9.9L2.7 8.1l2.1-3.6 2.5 1.1 2-.9z"/>
+          <circle cx="12" cy="12" r="3.5"/>
+        </svg>
+      </button>
     </header>
     <main>
       <canvas id="cascade-canvas" tabindex="0" width="384" height="816" aria-label="Coin Cascade board" aria-describedby="instructions"></canvas>

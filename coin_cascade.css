@@ -1,11 +1,16 @@
 .coin-cascade {
-  --coin-border: rgba(173, 213, 255, 0.22);
-  background: radial-gradient(ellipse at top, #15384d, #060f1c 80%);
+  --coin-border: #e6bd7773;
+  --gold: #ffe1a0;
+  font-family: "Segoe UI", sans-serif;
+  background:
+    radial-gradient(ellipse at 50% 38%, #1a596766, transparent 68%),
+    repeating-radial-gradient(circle at 50% 100%, transparent 0 10px, #a4daee0a 11px 12px, transparent 13px 20px) 0 0 / 80px 40px,
+    linear-gradient(#0e2939, #06101e);
   min-height: 100vh;
 }
 
 .coin-cascade #app {
-  max-width: 720px;
+  max-width: 640px;
   margin: auto;
   padding: max(4px, env(safe-area-inset-top)) max(4px, env(safe-area-inset-right))
            max(4px, env(safe-area-inset-bottom)) max(4px, env(safe-area-inset-left));
@@ -24,37 +29,77 @@
   align-items: center;
   justify-content: space-between;
   gap: 4px;
-  padding-inline: 4px;
+  padding-inline: 6px;
+  border-radius: 12px;
+  background: linear-gradient(180deg, #173746e8, #0a1a29f5);
+  box-shadow: inset 0 0 0 1px #eccf9438, 0 4px 12px #0003;
 }
 
-.coin-cascade h1 { font-size: 21px; color: #ffe197; }
-.coin-cascade .stat {
+.coin-cascade h1 {
+  margin-left: 6px;
+  font: bold 19px/0.95 Georgia, serif;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  color: var(--gold);
+  text-shadow: 0 2px #663e1b;
+}
+.coin-cascade h1 span {
+  display: block;
+  text-align: center;
+  font-size: 15px;
+  letter-spacing: 4px;
+}
+.coin-cascade h1 span::before, .coin-cascade h1 span::after {
+  content: "\2726";
+  color: #76e5cb;
   font-size: 12px;
-  color: #add9ec;
+}
+
+.coin-cascade .stat {
+  padding: 4px 6px;
+  font-weight: 700;
+  font-size: 10px;
+  letter-spacing: 1.6px;
+  color: #97bcce;
   text-transform: uppercase;
 }
-
 .coin-cascade strong {
   color: white;
   font-size: 17px;
   font-variant-numeric: tabular-nums;
 }
-
-.coin-cascade .stat strong { display: block; }
-.coin-cascade #score { color: #ffe197; }
+.coin-cascade .stat strong {
+  display: block;
+  font-size: 21px;
+  line-height: 1.1;
+  letter-spacing: 0;
+  font-weight: 800;
+}
+.coin-cascade #score { color: var(--gold); }
+.coin-cascade #chain { color: #80ffdc; }
 .coin-cascade button {
   min-width: 44px;
   min-height: 44px;
   padding: 8px 12px;
-  background: #64e7c4;
+  background: linear-gradient(#a3ffe7, #42d4b9);
+  box-shadow: inset 0 1px #ffffff7a, inset 0 -3px #053e4570, 0 2px 5px #0004;
+  color: #072c32;
   touch-action: manipulation;
 }
-
+.coin-cascade button:active { transform: translateY(1px); }
 .coin-cascade #settings-toggle, .coin-cascade .icon-button {
-  font-size: 21px;
-  color: white;
-  background: #18394c;
+  color: var(--gold);
+  background: linear-gradient(#2c4e62, #143246);
 }
+.coin-cascade #app > header button {
+  padding: 0;
+  display: grid;
+  place-items: center;
+}
+.coin-cascade button svg { width: 24px; height: 24px; }
+.coin-cascade #pause svg { fill: currentColor; }
+.coin-cascade #pause.paused .pause-icon,
+.coin-cascade #pause:not(.paused) .play-icon { display: none; }
 
 .coin-cascade main {
   position: relative;
@@ -70,7 +115,8 @@
   height: auto;
   max-height: 100%;
   border-radius: 12px;
-  box-shadow: 0 0 0 1px var(--coin-border), 0 12px 36px #0005;
+  box-shadow: 0 0 0 1px #030b17, 0 16px 42px #0009;
+  outline-offset: 1px;
   touch-action: none;
   cursor: pointer;
 }
@@ -86,12 +132,31 @@
   padding: 16px;
   border: 1px solid var(--coin-border);
   border-radius: 16px;
-  background: #0a1c2ef7;
+  background: linear-gradient(#173e50, #091729);
   text-align: center;
   line-height: 1.6;
 }
 
+.coin-cascade h2 {
+  font: bold 24px Georgia, serif;
+  color: var(--gold);
+}
 .coin-cascade #break-panel h2 { margin: 0 0 8px; }
+.coin-cascade #break-panel > div {
+  display: flex;
+  justify-content: space-between;
+  color: #afcfdc;
+  border-bottom: 1px solid #ffffff14;
+  padding: 3px;
+}
+.coin-cascade #status { padding-left: 6px; font-weight: 600; }
+.coin-cascade #status::before { content: "\2726"; color: #70e6ce; margin-right: 8px; }
+.coin-cascade summary { color: var(--gold); font-weight: 600; }
+.coin-cascade details[open] summary {
+  font: bold 21px Georgia, serif;
+  background: transparent;
+  border-bottom: 1px solid var(--coin-border);
+}
 .coin-cascade #break-panel button { margin-top: 12px; }
 .coin-cascade footer { font-size: 14px; color: #c3e6f5; }
 .coin-cascade details { max-width: 100%; }
@@ -104,16 +169,17 @@
   max-height: 85dvh;
   overflow: auto;
   padding: 8px 20px;
-  background: #10283c;
+  background: linear-gradient(#173e50, #091729);
   border: 1px solid var(--coin-border);
   border-radius: 16px;
+  box-shadow: 0 -8px 40px #0006;
   z-index: 2;
   line-height: 1.45;
 }
 
 @media (max-width: 560px) {
   .coin-cascade h1 { display: none; }
-  .coin-cascade .stat strong { font-size: 15px; }
+  .coin-cascade .stat strong { font-size: 18px; }
 }
 
 @media (orientation: landscape) and (max-height: 540px) {
@@ -149,7 +215,7 @@
 .coin-cascade .cascade-dialog::backdrop { background: #050d19cc; }
 
 .coin-cascade .cascade-dialog-card {
-  background: #0f172a;
+  background: linear-gradient(#173e50, #091729);
   color: #e2e8f0;
   border-radius: 14px;
   border: 1px solid rgba(148, 163, 184, 0.4);
@@ -212,4 +278,18 @@
   grid-template-columns: repeat(2, 1fr);
   gap: 6px;
   font-weight: bold;
+}
+
+.coin-cascade #exchange-guide > div {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: clamp(12px, 3vw, 16px);
+  color: var(--gold);
+}
+.coin-cascade #exchange-guide canvas { width: 32px; height: 32px; }
+@media (max-width: 350px) {
+  .coin-cascade .stat { padding-inline: 2px; letter-spacing: 0.5px; }
+  .coin-cascade .stat strong { font-size: 16px; }
+  .coin-cascade #exchange-guide { grid-template-columns: 1fr; }
 }

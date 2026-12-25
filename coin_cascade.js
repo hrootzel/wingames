@@ -1,3 +1,4 @@
+import { coinSprite, gemSprite } from './coin_cascade_art.mjs';
 import { SfxEngine } from './sfx_engine.js';
 import { BANK_COIN_CASCADE } from './sfx_bank_coin_cascade.js';
 import {
@@ -7,7 +8,6 @@ import {
   VISIBLE_START,
   CELL_EMPTY,
   CELL_PLUS,
-  CELL_MINUS,
   REQUIRE,
   makeRng,
   isCoin,
@@ -49,17 +49,19 @@ const DEFAULT_SETTINGS = {
   numeralMode: matchMedia('(pointer: coarse)').matches ? 'arabic' : 'roman',
 };
 
-const COIN_STYLE = [
-  { ring: '#8f4f2d', center: '#c57a4f', hi: '#f6d7be', shadow: '#5f2f16', text: '#2f180c' },
-  { ring: '#238676', center: '#79d8b7', hi: '#f0d1a4', shadow: '#0c544a', text: '#2a1a0d' },
-  { ring: '#7a818b', center: '#b9c2cf', hi: '#f7fafc', shadow: '#4f5560', text: '#1f2733' },
-  { ring: '#935fce', center: '#cda7ff', hi: '#fff4d4', shadow: '#472a78', text: '#2c2a25' },
-  { ring: '#ba8e1d', center: '#ebc74c', hi: '#fff1ab', shadow: '#6f500e', text: '#2e220a' },
-  { ring: '#4486df', center: '#a2ddff', hi: '#ffffff', shadow: '#748192', text: '#1f2e3e' },
-];
-
 const canvas = document.getElementById('cascade-canvas');
+const WIDTH = canvas.width;
+const HEIGHT = canvas.height;
 const ctx = canvas.getContext('2d');
+
+function scaleCanvas() {
+  const scale = clamp(Math.ceil(canvas.clientWidth * window.devicePixelRatio / WIDTH), 2, 3);
+  if (canvas.width === WIDTH * scale) return;
+  canvas.width = WIDTH * scale;
+  canvas.height = HEIGHT * scale;
+  ctx.setTransform(scale, 0, 0, scale, 0, 0);
+}
+new ResizeObserver(scaleCanvas).observe(canvas);
 
 const scoreEl = document.getElementById('score');
 const levelEl = document.getElementById('level');
@@ -272,7 +274,7 @@ function processResolveStep() {
     for (const effect of value.effects) playSfx(effect);
     game.coinsCleared += value.cleared;
     game.score += value.scoreDelta;
-    if (value.scoreDelta) addScorePopup('+' + value.scoreDelta, canvas.width / 2, canvas.height * 0.35);
+    if (value.scoreDelta) addScorePopup('+' + value.scoreDelta, WIDTH / 2, HEIGHT * 0.35);
     return;
   }
   const { placedSpawns, removedCells, conversions, points: stepPoints, chain } = value;
@@ -421,16 +423,22 @@ function finishTransfer(col) {
 
 function pointerY(ev) {
   const rect = canvas.getBoundingClientRect();
-  return (ev.clientY - rect.top) * canvas.height / rect.height;
+  return (ev.clientY - rect.top) * HEIGHT / rect.height;
 }
 
 function pointerColumn(ev) {
   const rect = canvas.getBoundingClientRect();
-  const x = (ev.clientX - rect.left) * canvas.width / rect.width;
-  const y = (ev.clientY - rect.top) * canvas.height / rect.height;
+  const x = (ev.clientX - rect.left) * WIDTH / rect.width;
+  const y = (ev.clientY - rect.top) * HEIGHT / rect.height;
   if (x < view.originX || x >= view.originX + view.fieldW ||
       y < view.originY || y >= view.originY + view.fieldH) return null;
   return Math.floor((x - view.originX) / view.cellSize);
+}
+
+function updatePauseButton() {
+  pauseBtn.classList.toggle('paused', game.paused);
+  pauseBtn.title = game.paused ? 'Resume' : 'Pause';
+  pauseBtn.setAttribute('aria-label', pauseBtn.title);
 }
 
 function togglePause() {
@@ -438,7 +446,7 @@ function togglePause() {
   if (game.gameOver || (document.hidden && game.paused)) return;
   if (game.paused) help.open = false;
   game.paused = !game.paused;
-  pauseBtn.textContent = game.paused ? 'Resume' : 'Pause';
+  updatePauseButton();
   if (game.paused) {
     game.statusBeforePause = game.status;
     game.status = 'Paused';
@@ -468,7 +476,7 @@ function updateHud() {
   setText(chainEl, game.lastChain);
   setText(statusEl, game.status);
   const stopped = game.paused || game.gameOver;
-  breakPanel.classList.toggle('hidden', !stopped);
+  breakPanel.classList.toggle('hidden', !stopped || help.open);
   if (pauseBtn.disabled !== game.gameOver) pauseBtn.disabled = game.gameOver;
   if (!stopped) return;
   setText(maxChainEl, game.maxChain);
@@ -486,7 +494,7 @@ function newGame() {
   Object.assign(game, makeGame());
   game.hand.col = Math.floor(COLS / 2);
   seedInitialRowsTop(game.board, { rng: game.rng, level: game.level, difficulty: settings.difficulty });
-  pauseBtn.textContent = 'Pause';
+  updatePauseButton();
   game.status = 'Ready.';
   playSfx('start');
 }
@@ -507,7 +515,7 @@ function setupView() {
   view.cellSize = 60;
   view.fieldW = view.cellSize * COLS;
   view.fieldH = view.cellSize * ROWS_VISIBLE;
-  view.originX = Math.floor((canvas.width - view.fieldW) / 2);
+  view.originX = Math.floor((WIDTH - view.fieldW) / 2);
   view.originY = topPad;
   view.launcherY = view.originY + view.fieldH + 38;
 }
@@ -520,62 +528,8 @@ function gridToPx(r, c) {
   };
 }
 
-function drawCoin(x, y, size, tier) {
-  const s = COIN_STYLE[tier];
-  const r = size * 0.44;
-  const cx = x + size * 0.5;
-  const cy = y + size * 0.5;
-
-  const gOuter = ctx.createRadialGradient(cx - r * 0.2, cy - r * 0.28, r * 0.24, cx, cy, r);
-  gOuter.addColorStop(0, s.hi);
-  gOuter.addColorStop(0.62, s.center);
-  gOuter.addColorStop(1, s.ring);
-  ctx.fillStyle = gOuter;
-  ctx.beginPath();
-  ctx.arc(cx, cy, r, 0, Math.PI * 2);
-  ctx.fill();
-
-  ctx.strokeStyle = s.shadow;
-  ctx.lineWidth = Math.max(1, size * 0.05);
-  ctx.beginPath();
-  ctx.arc(cx, cy, r * 0.95, 0, Math.PI * 2);
-  ctx.stroke();
-
-  ctx.strokeStyle = 'rgba(255,255,255,0.45)';
-  ctx.lineWidth = Math.max(1, size * 0.035);
-  ctx.beginPath();
-  ctx.arc(cx - r * 0.14, cy - r * 0.2, r * 0.66, Math.PI * 1.04, Math.PI * 1.82);
-  ctx.stroke();
-
-  const studs = REQUIRE[tier];
-  ctx.setLineDash(studs === 2 ? [4, 3] : []);
-  ctx.strokeStyle = s.shadow;
-  ctx.lineWidth = 1.5;
-  ctx.beginPath();
-  ctx.arc(cx, cy, r * 0.84, 0, 2 * Math.PI);
-  ctx.stroke();
-  ctx.setLineDash([]);
-  const studR = studs === 5 ? r * 0.095 : r * 0.13;
-  for (let i = 0; i < studs; i++) {
-    const angle = -Math.PI / 2 + (Math.PI * 2 * i) / studs;
-    const sx = cx + Math.cos(angle) * r * 0.77;
-    const sy = cy + Math.sin(angle) * r * 0.77;
-    ctx.fillStyle = 'rgba(255,255,255,0.52)';
-    ctx.beginPath();
-    ctx.arc(sx, sy, studR, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = 'rgba(0,0,0,0.18)';
-    ctx.beginPath();
-    ctx.arc(sx + studR * 0.2, sy + studR * 0.25, studR * 0.6, 0, Math.PI * 2);
-    ctx.fill();
-  }
-
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  const numeral = numerals()[tier];
-  ctx.font = '900 ' + Math.floor(size * (numeral.length > 2 ? 0.32 : 0.44)) + 'px "Segoe UI", sans-serif';
-  ctx.fillStyle = s.text;
-  ctx.fillText(numeral, cx, cy, size * 0.61);
+function sprite(cell) {
+  return isCoin(cell) ? coinSprite(tierOf(cell), numerals()[tierOf(cell)]) : gemSprite(cell === CELL_PLUS);
 }
 
 function numerals() {
@@ -587,51 +541,16 @@ function renderGuide() {
   const values = numerals();
   guide.replaceChildren(...values.map((value, tier) => {
     const row = document.createElement('div');
-    row.style.color = COIN_STYLE[tier].center;
-    row.textContent = REQUIRE[tier] + ' \u00d7 ' + value + ' \u2192 ' + (values[tier + 1] ?? 'Clear');
+    const icon = coinSprite(tier, value).cloneNode();
+    icon.getContext('2d').drawImage(coinSprite(tier, value), 0, 0);
+    row.append(icon, REQUIRE[tier] + ' \u00d7 ' + value + ' \u2192 ' + (values[tier + 1] ?? 'Clear'));
     return row;
   }));
 }
 
-function drawGem(x, y, size, isPlus) {
-  const cx = x + size * 0.5;
-  const cy = y + size * 0.5;
-  const hue = isPlus ? '80,170,255' : '255,96,96';
-  const g = ctx.createRadialGradient(cx - size * 0.12, cy - size * 0.2, size * 0.05, cx, cy, size * 0.44);
-  g.addColorStop(0, `rgba(${hue},0.85)`);
-  g.addColorStop(0.56, `rgba(${hue},0.4)`);
-  g.addColorStop(1, `rgba(${hue},0.12)`);
-
-  ctx.fillStyle = g;
-  ctx.beginPath();
-  ctx.moveTo(cx, cy - size * 0.42);
-  ctx.lineTo(cx + size * 0.36, cy);
-  ctx.lineTo(cx, cy + size * 0.42);
-  ctx.lineTo(cx - size * 0.36, cy);
-  ctx.closePath();
-  ctx.fill();
-  ctx.strokeStyle = isPlus ? 'rgba(160,220,255,0.85)' : 'rgba(255,170,170,0.85)';
-  ctx.lineWidth = Math.max(1, size * 0.04);
-  ctx.stroke();
-
-  ctx.strokeStyle = 'rgba(255,255,255,0.52)';
-  ctx.beginPath();
-  ctx.moveTo(cx - size * 0.12, cy - size * 0.18);
-  ctx.lineTo(cx + size * 0.18, cy - size * 0.26);
-  ctx.stroke();
-
-  ctx.fillStyle = 'rgba(255,255,255,0.96)';
-  ctx.font = `700 ${Math.floor(size * 0.42)}px "Trebuchet MS", "Segoe UI", sans-serif`;
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillText(isPlus ? '+' : '-', cx, cy + 1);
-}
-
 function drawCell(r, c, cell) {
-  const p = gridToPx(r, c);
-  if (cell === CELL_PLUS) drawGem(p.x, p.y, view.cellSize, true);
-  else if (cell === CELL_MINUS) drawGem(p.x, p.y, view.cellSize, false);
-  else if (isCoin(cell)) drawCoin(p.x, p.y, view.cellSize, tierOf(cell));
+  const { x, y } = gridToPx(r, c);
+  ctx.drawImage(sprite(cell), x, y, view.cellSize, view.cellSize);
 }
 
 function drawResolveAnimations() {
@@ -643,10 +562,7 @@ function drawResolveAnimations() {
     const ease = 1 - (1 - t) * (1 - t);
     for (const m of anim.moves) {
       const rr = m.fromR + (m.toR - m.fromR) * ease;
-      const p = gridToPx(rr, m.c);
-      if (m.cell === CELL_PLUS) drawGem(p.x, p.y, view.cellSize, true);
-      else if (m.cell === CELL_MINUS) drawGem(p.x, p.y, view.cellSize, false);
-      else if (isCoin(m.cell)) drawCoin(p.x, p.y, view.cellSize, tierOf(m.cell));
+      drawCell(rr, m.c, m.cell);
     }
     return;
   }
@@ -657,16 +573,20 @@ function drawResolveAnimations() {
       const x = f.fromX + (f.toX - f.fromX) * ease - view.cellSize * 0.5;
       const y = f.fromY + (f.toY - f.fromY) * ease - view.cellSize * 0.5;
       ctx.globalAlpha = 1 - t * 0.9;
-      if (f.cell === CELL_PLUS) drawGem(x, y, view.cellSize, true);
-      else if (f.cell === CELL_MINUS) drawGem(x, y, view.cellSize, false);
-      else if (isCoin(f.cell)) drawCoin(x, y, view.cellSize, tierOf(f.cell));
+      ctx.drawImage(sprite(f.cell), x, y, view.cellSize, view.cellSize);
       ctx.globalAlpha = 1;
     }
     for (const p of anim.particles) {
       ctx.globalAlpha = Math.max(0, p.life);
-      ctx.fillStyle = 'rgba(253,230,138,0.9)';
+      const r = 1 + p.life * 4;
+      ctx.fillStyle = '#fff2ac';
       ctx.beginPath();
-      ctx.arc(p.x, p.y, 2.2, 0, Math.PI * 2);
+      ctx.moveTo(p.x, p.y - r * 1.4);
+      for (let i = 1; i < 8; i++) {
+        const angle = i * Math.PI / 4 - Math.PI / 2;
+        const length = i % 2 ? r * 0.32 : r;
+        ctx.lineTo(p.x + Math.cos(angle) * length, p.y + Math.sin(angle) * length * 1.4);
+      }
       ctx.fill();
       ctx.globalAlpha = 1;
     }
@@ -674,70 +594,75 @@ function drawResolveAnimations() {
 }
 
 function drawBackground() {
-  const g = ctx.createLinearGradient(0, 0, 0, canvas.height);
-  g.addColorStop(0, '#081b31');
-  g.addColorStop(0.48, '#0d2f44');
-  g.addColorStop(1, '#0a1f2e');
-  ctx.fillStyle = g;
-  ctx.fillRect(0, 0, canvas.width, canvas.height);
-
-  const pulse = 0.5 + Math.sin(game.fx.phase * 0.7) * 0.5;
-  ctx.fillStyle = `rgba(56,189,248,${0.04 + pulse * 0.03})`;
+  const brass = ctx.createLinearGradient(0, 0, WIDTH, HEIGHT);
+  ['#fff1b2','#c9974d','#805632','#f9d88f','#865836'].forEach((color, i) => brass.addColorStop(i / 4, color));
+  ctx.fillStyle = '#102536';
+  ctx.fillRect(0, 0, WIDTH, HEIGHT);
+  ctx.strokeStyle = brass;
+  ctx.lineWidth = 1.5;
   ctx.beginPath();
-  ctx.ellipse(canvas.width * 0.5, canvas.height * 0.8, canvas.width * 0.46, canvas.height * 0.28, 0, 0, Math.PI * 2);
-  ctx.fill();
+  ctx.roundRect(2, 2, WIDTH - 4, HEIGHT - 4, 12);
+  ctx.stroke();
+  ctx.strokeRect(view.originX - 3, view.originY - 3, view.fieldW + 6, view.fieldH + 6);
+  for (const x of [6, WIDTH - 6]) {
+    for (const y of [58, HEIGHT / 2, HEIGHT - 94]) {
+      ctx.fillStyle = brass;
+      ctx.beginPath();
+      ctx.moveTo(x, y - 11);
+      ctx.lineTo(x + 2.5, y);
+      ctx.lineTo(x, y + 11);
+      ctx.lineTo(x - 2.5, y);
+      ctx.fill();
+    }
+  }
 }
 
 function drawField() {
-  const x = view.originX;
-  const y = view.originY;
-  const w = view.fieldW;
-  const h = view.fieldH;
-
-  ctx.fillStyle = 'rgba(3,10,20,0.78)';
-  ctx.fillRect(x - 8, y - 8, w + 16, h + 16);
-
+  const {originX: x, originY: y, fieldW: w, fieldH: h, cellSize: step} = view;
   const g = ctx.createLinearGradient(x, y, x, y + h);
-  g.addColorStop(0, 'rgba(12,36,52,0.95)');
-  g.addColorStop(1, 'rgba(7,17,29,0.96)');
+  g.addColorStop(0, '#071626');
+  g.addColorStop(0.5, '#0e2b38');
+  g.addColorStop(1, '#071729');
   ctx.fillStyle = g;
   ctx.fillRect(x, y, w, h);
-
-  ctx.strokeStyle = 'rgba(148, 197, 241, 0.38)';
-  ctx.lineWidth = 2;
-  ctx.strokeRect(x, y, w, h);
-
-  ctx.strokeStyle = 'rgba(255,255,255,0.06)';
+  ctx.fillStyle = '#82ddde08';
+  for (let c = 0; c < COLS; c += 2) ctx.fillRect(x + c * step, y, step, h);
+  ctx.strokeStyle = '#83d2d51a';
   ctx.lineWidth = 1;
+  ctx.beginPath();
   for (let c = 1; c < COLS; c++) {
-    const gx = x + c * view.cellSize;
-    ctx.beginPath();
-    ctx.moveTo(gx, y);
-    ctx.lineTo(gx, y + h);
-    ctx.stroke();
+    ctx.moveTo(x + c * step, y);
+    ctx.lineTo(x + c * step, y + h);
   }
   for (let r = 1; r < ROWS_VISIBLE; r++) {
-    const gy = y + r * view.cellSize;
-    ctx.beginPath();
-    ctx.moveTo(x, gy);
-    ctx.lineTo(x + w, gy);
-    ctx.stroke();
+    ctx.moveTo(x, y + r * step);
+    ctx.lineTo(x + w, y + r * step);
+  }
+  ctx.stroke();
+  ctx.fillStyle = '#b8edf439';
+  for (let c = 1; c < COLS; c++) {
+    for (let r = 1; r < ROWS_VISIBLE; r++) {
+      ctx.fillRect(x + c * step - 1.5, y + r * step - 1.5, 3, 3);
+    }
   }
 }
 
 function drawColumnHighlight() {
   const x = view.originX + game.hand.col * view.cellSize;
-  ctx.fillStyle = 'rgba(56,189,248,0.14)';
+  const pulse = Math.sin(game.fx.phase * 3) * 0.025;
+  ctx.fillStyle = 'rgba(48,225,218,' + (0.13 + pulse) + ')';
   ctx.fillRect(x, view.originY, view.cellSize, view.fieldH);
-  ctx.strokeStyle = 'rgba(125,211,252,0.38)';
+  ctx.strokeStyle = '#5bf4db70';
   ctx.lineWidth = 1.5;
   ctx.strokeRect(x + 1, view.originY + 1, view.cellSize - 2, view.fieldH - 2);
 
   const remaining = 1 - game.timers.descentElapsed / descentIntervalMs(game.level, settings.difficulty);
   ctx.fillStyle = '#284057';
-  ctx.fillRect(view.originX, 9, view.fieldW, 7);
+  ctx.fillRect(view.originX, 11, view.fieldW, 7);
   ctx.fillStyle = remaining < 0.22 ? '#ff796e' : remaining < 0.5 ? '#ffd468' : '#64e7c4';
-  ctx.fillRect(view.originX, 9, view.fieldW * clamp(remaining, 0, 1), 7);
+  ctx.fillRect(view.originX, 11, view.fieldW * clamp(remaining, 0, 1), 7);
+  ctx.fillStyle = '#102536';
+  for (let x = 12; x < view.fieldW; x += 12) ctx.fillRect(view.originX + x, 11, 2, 7);
   if (lowestOccupiedRow() >= ROWS - 2) {
     ctx.strokeStyle = '#ff796e';
     ctx.strokeRect(view.originX, gridToPx(ROWS - 2, 0).y, view.fieldW, view.cellSize * 2);
@@ -747,14 +672,18 @@ function drawColumnHighlight() {
 function outline(r, c, color, fill = false) {
   const { x, y } = gridToPx(r, c);
   ctx.strokeStyle = color;
-  ctx.lineWidth = 3;
+  ctx.lineWidth = 2.5;
   ctx.beginPath();
-  ctx.roundRect(x + 2, y + 2, view.cellSize - 4, view.cellSize - 4, 10);
+  ctx.roundRect(x + 1.5, y + 1.5, view.cellSize - 3, view.cellSize - 3, 15);
   if (fill) {
     ctx.fillStyle = color + '38';
     ctx.fill();
   }
+  ctx.save();
+  ctx.shadowColor = color;
+  ctx.shadowBlur = 6;
   ctx.stroke();
+  ctx.restore();
 }
 
 function drawTarget() {
@@ -788,7 +717,11 @@ function drawHandAndLauncher() {
   const { stack, col } = game.hand;
   const cx = view.originX + (col + 0.5) * view.cellSize;
   const by = view.launcherY;
-  ctx.fillStyle = label === 'Overflow!' ? '#ff766f' : '#8bdcff';
+  ctx.fillStyle = '#061626';
+  ctx.beginPath();
+  ctx.roundRect(14, by - 13, WIDTH - 28, 37, 8);
+  ctx.fill();
+  ctx.fillStyle = label === 'Overflow!' ? '#ff766f' : '#83ffdf';
   ctx.beginPath();
   ctx.moveTo(cx, by - 31);
   ctx.lineTo(cx - 9, by - 20);
@@ -798,16 +731,17 @@ function drawHandAndLauncher() {
   ctx.textBaseline = 'middle';
   ctx.font = 'bold 19px "Segoe UI", sans-serif';
   if (!stack.length) {
-    ctx.fillText(game.resolving ? 'Resolving' : 'Tap or drag a stack', canvas.width / 2, by + 4);
+    ctx.fillText(game.resolving ? 'Resolving' : 'Tap or drag a stack', WIDTH / 2, by + 4);
     return;
   }
   const cell = stack[0];
   const value = isCoin(cell) ? numerals()[tierOf(cell)] : cell === CELL_PLUS ? '+' : '-';
   const held = value + ' \u00d7 ' + stack.length;
-  ctx.fillText('Held  ' + held + (label ? '    ' + label : ''), canvas.width / 2, by + 4);
+  ctx.drawImage(sprite(cell), 22, by - 12, 35, 35);
+  ctx.fillText('Held  ' + held + (label ? '    ' + label : ''), WIDTH / 2, by + 4);
   if (gesture && gesture.y != null) {
     const y = Math.max(30, gesture.y - 84);
-    const x = clamp(cx, 56, canvas.width - 56);
+    const x = clamp(cx, 56, WIDTH - 56);
     ctx.fillStyle = '#071423ed';
     ctx.beginPath();
     ctx.roundRect(x - 51, y - 18, 102, 36, 12);
@@ -831,7 +765,7 @@ function drawTransfer() {
 function drawTextOverlay() {
   if (game.paused || game.gameOver) {
     ctx.fillStyle = 'rgba(0,0,0,0.58)';
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.fillRect(0, 0, WIDTH, HEIGHT);
     return;
   }
 
@@ -845,8 +779,8 @@ function drawTextOverlay() {
     ctx.textBaseline = 'middle';
     ctx.font = '900 30px "Trebuchet MS", "Segoe UI", sans-serif';
     const y = view.originY + 16 + (1 - t) * 14;
-    ctx.strokeText(b.text, canvas.width * 0.5, y);
-    ctx.fillText(b.text, canvas.width * 0.5, y);
+    ctx.strokeText(b.text, WIDTH * 0.5, y);
+    ctx.fillText(b.text, WIDTH * 0.5, y);
     ctx.globalAlpha = 1;
   }
 
