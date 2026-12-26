@@ -178,3 +178,16 @@ test('invalid seeds and cancelling a running worker leave the current puzzle int
   await expect(page.locator('#puzzle-select')).toHaveValue(/^sl2-extreme-5-/);
   await expect(page.locator('.edge')).toHaveCount(60);
 });
+
+test('legacy sl1 links reproduce their original clues and save separately', async ({ page }) => {
+  await page.goto('/slitherlink.html#sl1-easy-5-12345');
+  await expect(page.locator('#puzzle-select')).toHaveValue('sl1-easy-5-12345');
+  const values = await page.locator('#surface text').allTextContents();
+  expect(values.map(v => v || '.').join('')).toBe('0122.22.023111322313.222.');
+  await page.locator('.edge').first().tap();
+  await page.goto('/slitherlink.html#sl2-easy-5-12345');
+  await expect(page.locator('#puzzle-select')).toHaveValue('sl2-easy-5-12345');
+  await expect(page.locator('#lines')).toHaveText('0');
+  await page.selectOption('#puzzle-select', 'sl1-easy-5-12345');
+  await expect(page.locator('#lines')).toHaveText('1');
+});

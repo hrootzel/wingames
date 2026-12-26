@@ -68,7 +68,7 @@ export function setupGeneration({ pause, resume, load }) {
       job.onerror = () => {
         if (worker === job) failed('Unable to run the generator. Check the local server and try again.');
       };
-      timeout = setTimeout(() => failed('Generation timed out. Try a new seed.'), 8000);
+      timeout = setTimeout(() => failed('Generation timed out. Try a new seed.'), params.size >= 12 ? 20000 : 8000);
       job.postMessage(params);
     } catch {
       failed('This browser could not start the puzzle worker.');
