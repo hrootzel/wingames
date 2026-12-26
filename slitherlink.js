@@ -1,12 +1,21 @@
-﻿import { SLITHERLINK_PACKS as packs } from './slitherlink_packs.js';
+﻿import { setupGeneration, codeOf, parseCode } from './slitherlink_generation.js';
+import { SLITHERLINK_PACKS as packs } from './slitherlink_packs.js';
 import { grid, inspect, solve, hint, LINE, CROSS, EMPTY } from './slitherlink_engine.js';
 
 const $ = id => document.getElementById(id);
 const surface = $('surface');
+const viewport = $('viewport');
+const zoom = $('btn-zoom');
 const diff = $('diff-select');
 const puzzle = $('puzzle-select');
 const settings = $('settings-modal');
 const win = $('win-modal');
+const generator = $('generator');
+let custom = null;
+const generation = setupGeneration({
+  pause, resume,
+  load: generated => load(generated.level, codeOf(generated), false, generated),
+});
 const tools = ['cycle', 'cross', 'erase'];
 const names = ['blank', 'line', 'cross'];
 const cell = 48;
@@ -44,7 +53,7 @@ function pause() {
 }
 
 function resume() {
-  if (!completed && !document.hidden && !settings.open && !since && (elapsed || marks.some(Boolean))) since = Date.now();
+  if (!completed && !document.hidden && !settings.open && !generator.open && !since && (elapsed || marks.some(Boolean))) since = Date.now();
 }
 
 function point(vertex) {
@@ -58,9 +67,25 @@ function svg(tag, props = {}) {
   return node;
 }
 
+function updateZoom(active) {
+  viewport.classList.toggle('zoomed', active);
+  zoom.textContent = active ? 'Fit board' : 'Zoom in';
+  zoom.setAttribute('aria-pressed', String(active));
+  if (!active) viewport.scrollTo(0, 0);
+  zoom.hidden = !active && viewport.clientWidth >= board.size * 42;
+}
+
+zoom.onclick = () => {
+  updateZoom(!viewport.classList.contains('zoomed'));
+  paint();
+};
+new ResizeObserver(() => updateZoom(viewport.classList.contains('zoomed'))).observe(viewport);
+
 function buildSurface() {
   surface.replaceChildren();
   const width = board.size * cell + 36;
+  surface.style.setProperty('--full-size', width + 'px');
+  updateZoom(false);
   surface.setAttribute('viewBox', '-18 -18 ' + width + ' ' + width);
   numbers = board.cells.map((_, i) => {
     const node = svg('text', { x: (i % board.size + 0.5) * cell, y: (Math.floor(i / board.size) + 0.5) * cell + 8 });
@@ -127,8 +152,9 @@ function paint(message = '') {
   $('btn-reset').disabled = !marks.some(Boolean);
   $('btn-hint').disabled = result.solved;
   $('btn-hint').textContent = preview ? 'Apply' : 'Hint';
+  const help = viewport.classList.contains('zoomed') ? 'Swipe to pan. Tap an edge to mark it.' : 'Tap edges or drag from dot to dot.';
   $('status').textContent = result.solved ? 'Solved! One continuous loop.' :
-    message || (errors && conflictMessage(result)) || 'Tap edges or drag from dot to dot.';
+    message || (errors && conflictMessage(result)) || help;
   return result.solved;
 }
 
@@ -143,7 +169,7 @@ function finishEdit() {
     save();
   }
   if (won) {
-    $('win-message').textContent = diff.selectedOptions[0].textContent + ' · ' + puzzle.value + ' · ' + timeLabel();
+    $('win-message').textContent = diff.selectedOptions[0].textContent + ' · ' + puzzle.selectedOptions[0].textContent + ' · ' + timeLabel();
     win.showModal();
   }
 }
@@ -162,15 +188,69 @@ function restore(from, to) {
   finishEdit();
 }
 
-function load(level, number, reset = false) {
+// Keep a short list of generated boards in the puzzle selector. The stable
+// puzzle code keys progress independently of the order of recent entries.
+const recent = new Map();
+const stored = read('recent');
+if (Array.isArray(stored)) {
+  for (const item of stored.slice(0, 12)) {
+    const params = parseCode(item?.code);
+    if (!params || typeof item.clues !== 'string' || !/^[0-3.]+$/.test(item.clues) ||
+        item.clues.length !== params.size ** 2 || !Array.isArray(item.solution)) continue;
+    const layout = grid(params.size);
+    if (item.solution.length === layout.edges.length &&
+        item.solution.every(value => value === LINE || value === CROSS) &&
+        inspect(layout, item.clues, item.solution).solved) {
+      recent.set(item.code, { ...params, clues: item.clues, solution: item.solution });
+    }
+  }
+}
+
+function remember(generated) {
+  const code = codeOf(generated);
+  recent.delete(code);
+  recent.set(code, generated);
+  if (recent.size > 12) {
+    const oldest = recent.keys().next().value;
+    recent.delete(oldest);
+    // Keep actual progress accessible by seed even after a board leaves the menu.
+    if (!read(oldest)?.marks?.some?.(Boolean)) {
+      try { localStorage.removeItem(prefix + oldest); } catch { /* Storage disabled. */ }
+    }
+  }
+  write('recent', Array.from(recent, ([code, p]) => ({
+    code, clues: p.clues, solution: Array.from(p.solution),
+  })));
+}
+
+function load(level, number, reset = false, generated = null) {
   if (key) pause();
+  if (generated) remember(generated);
+  custom = recent.get(number);
+  key = custom ? number : level + ':' + number;
   diff.value = level;
-  puzzle.replaceChildren(...packs[level].map((_, i) => new Option('#' + (i + 1), String(i + 1))));
+  const n = Math.sqrt(packs[level][0].length);
+  puzzle.replaceChildren(...packs[level].map((_, i) =>
+    new Option('#' + (i + 1) + ' · ' + n + '×' + n, String(i + 1))));
+  let sequence = 0;
+  for (const [code, p] of recent) {
+    if (p.level === level) {
+      const entry = new Option('G' + (++sequence) + ' · ' + p.size + '×' + p.size, code);
+      entry.title = 'Seed ' + p.seed;
+      puzzle.add(entry);
+    }
+  }
   puzzle.value = String(number);
-  key = level + ':' + number;
-  clues = packs[level][number - 1];
+  clues = custom ? custom.clues : packs[level][number - 1];
   board = grid(Math.sqrt(clues.length));
-  solution = solve(board, clues).solution;
+  solution = custom ? custom.solution : solve(board, clues).solution;
+  $('btn-share').hidden = !custom;
+  puzzle.title = custom ? 'Generated · Seed ' + custom.seed : puzzle.selectedOptions[0].textContent;
+  $('current-seed').textContent = custom ? 'Current seed: ' + custom.seed : '';
+  const url = new URL(location.href);
+  url.hash = custom ? key : '';
+  history.replaceState(null, '', url);
+  generation.prepare(custom);
   const saved = reset ? null : read(key);
   const valid = Array.isArray(saved?.marks) && saved.marks.length === board.edges.length &&
     saved.marks.every(v => [EMPTY, LINE, CROSS].includes(v));
@@ -188,12 +268,13 @@ function load(level, number, reset = false) {
 
 function next() {
   win.close();
-  load(diff.value, Number(puzzle.value) % puzzle.length + 1);
+  if (custom) generation.open({ size: custom.size, level: custom.level }, true);
+  else load(diff.value, Number(puzzle.value) % puzzle.length + 1);
 }
 
 function reset() {
   win.close();
-  load(diff.value, Number(puzzle.value), true);
+  load(diff.value, custom ? key : Number(puzzle.value), true);
 }
 
 function tap(index, reverse = false) {
@@ -209,7 +290,7 @@ function focusEdge(i, keyboard = false) {
   edgeNodes[cursor].setAttribute('tabindex', -1);
   cursor = i;
   edgeNodes[i].setAttribute('tabindex', 0);
-  if (keyboard) edgeNodes[i].focus({ preventScroll: true });
+  if (keyboard) edgeNodes[i].focus({ preventScroll: !viewport.classList.contains('zoomed') });
 }
 
 // Work in SVG coordinates so hit testing follows CSS scaling and rotation.
@@ -318,9 +399,29 @@ $('btn-reset').onclick = reset;
 $('win-next').onclick = next;
 $('win-replay').onclick = reset;
 $('win-close').onclick = () => win.close();
-$('btn-random').onclick = () => load(diff.value, (Number(puzzle.value) + Math.floor(Math.random() * (puzzle.length - 1))) % puzzle.length + 1);
+$('btn-random').onclick = () => {
+  const count = packs[diff.value].length;
+  const offset = custom ? 0 : Number(puzzle.value);
+  load(diff.value, (offset + Math.floor(Math.random() * (custom ? count : count - 1))) % count + 1);
+};
 diff.onchange = () => load(diff.value, 1);
-puzzle.onchange = () => load(diff.value, Number(puzzle.value));
+puzzle.onchange = () => load(diff.value, recent.has(puzzle.value) ? puzzle.value : Number(puzzle.value));
+$('btn-generate').onclick = () => generation.open({ level: diff.value, size: board.size });
+window.addEventListener('hashchange', () => {
+  const code = location.hash.slice(1);
+  const params = parseCode(code);
+  if (!params || code === key || document.querySelector('dialog[open]')) return;
+  if (recent.has(code)) load(params.level, code);
+  else generation.open(params, true);
+});
+$('btn-share').onclick = async () => {
+  try {
+    await navigator.clipboard.writeText(location.href);
+    $('status').textContent = 'Puzzle link copied. Your marks stay private.';
+  } catch {
+    window.prompt('Copy this puzzle link', location.href);
+  }
+};
 $('btn-check').onclick = () => {
   checked = true;
   preview = null;
@@ -338,6 +439,7 @@ $('btn-hint').onclick = () => {
   if (!preview) return;
   const action = ['Clear', 'Draw on', 'Cross out'][preview.value];
   paint(preview.text + ' ' + action + ' the highlighted edge.');
+  if (viewport.classList.contains('zoomed')) edgeNodes[preview.edge].scrollIntoView({ block: 'nearest', inline: 'nearest' });
 };
 
 function theme(light) {
@@ -358,7 +460,7 @@ settings.onclose = () => {
   resume();
 };
 document.addEventListener('keydown', event => {
-  if (settings.open || win.open || !(event.ctrlKey || event.metaKey)) return;
+  if (settings.open || generator.open || win.open || !(event.ctrlKey || event.metaKey)) return;
   const k = event.key.toLowerCase();
   if (k !== 'z' && k !== 'y') return;
   event.preventDefault();
@@ -375,9 +477,18 @@ const options = read('options');
 theme(options?.light === true);
 for (const option of ['errors', 'done', 'grid']) $('opt-' + option).checked = options?.[option] !== false;
 const last = read('last');
-if (last && Object.hasOwn(packs, last.level) && Number.isInteger(last.number) && packs[last.level][last.number - 1]) {
-  load(last.level, last.number);
-} else load('easy', 1);
+const shared = location.hash.slice(1);
+const request = parseCode(shared);
+if (request && recent.has(shared)) {
+  load(request.level, shared);
+} else {
+  if (last && Object.hasOwn(packs, last.level) &&
+      ((Number.isInteger(last.number) && packs[last.level][last.number - 1]) ||
+       recent.get(last.number)?.level === last.level)) {
+    load(last.level, last.number);
+  } else load('easy', 1);
+  if (request) generation.open(request, true);
+}
 setInterval(() => {
   if (since) $('time').textContent = timeLabel();
 }, 1000);

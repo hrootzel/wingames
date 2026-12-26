@@ -22,7 +22,7 @@ Local, dependency-free implementations of card, puzzle, and arcade games using J
 - **Bombflagger**: Minesweeper-style presets, custom boards, and emoji flags.
 - **Mahjong Solitaire**: Multiple layouts with matching free pairs and solvable-by-construction deals.
 - **Hashi Bridges**: Connect islands with 1-2 bridges, no crossings, and all islands connected.
-- **Slitherlink**: Draw a single loop through a dot grid. Includes 80 unique-solution puzzles, hints, undo/redo, and saved progress. Regenerate the pack with `node tools/generate_slitherlink.mjs`.
+- **Slitherlink**: Draw a single loop through a dot grid. Choose from 80 built-in puzzles or generate a unique-solution puzzle on your device. Mix any of 5×5, 7×7, 9×9, 10×10, 12×12 and 15×15 with Easy through Extreme. The generator grades by solver search effort and clue density. Use **Copy link** to share a seed without sharing your progress. The puzzle menu remembers the last 12 generated boards. Regenerate the built-in pack with `node tools/generate_slitherlink.mjs`.
 - **Hackerman**: Mastermind/Bulls & Cows hybrid with colors or digits mode.
 - **Sudoku**: Difficulty-based logic puzzle with notes, eraser, and resume support.
 - **Tile Toggle**: Lights Out puzzle - click tiles to toggle neighbors, turn all off.

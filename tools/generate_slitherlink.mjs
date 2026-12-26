@@ -1,51 +1,14 @@
 // Run with node tools/generate_slitherlink.mjs. Reproducible offline puzzle pack.
 import { writeFileSync } from 'node:fs';
-import { grid, inspect, solve } from '../slitherlink_engine.js';
+import { grid } from '../slitherlink_engine.js';
+
+import { candidate } from '../slitherlink_generator.js';
 
 let seed = 76091;
 function random() {
   seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
   return seed / 4294967296;
 }
-function shuffle(list) {
-  for (let i = list.length - 1; i > 0; i--) {
-    const j = Math.floor(random() * (i + 1));
-    [list[i], list[j]] = [list[j], list[i]];
-  }
-  return list;
-}
-
-// Grow a connected region. Toggling the four edges of each added cell
-// cancels shared sides. Reject additions that pinch or split its boundary.
-function grow(board) {
-  const cells = board.cells;
-  const remaining = new Set(cells);
-  const blank = '.'.repeat(cells.length);
-  const marks = new Uint8Array(board.edges.length);
-  for (let i = 0; i < cells.length * 0.61; i++) {
-    let added = false;
-    const candidates = shuffle([...remaining]);
-    // Favor narrow extensions for longer, more varied loops.
-    if (i && random() < 0.7) {
-      const shared = cell => cell.reduce((n, edge) => n + marks[edge], 0);
-      candidates.sort((a, b) => shared(a) - shared(b));
-    }
-    for (const cell of candidates) {
-      if (i && !cell.some(e => marks[e])) continue;
-      for (const e of cell) marks[e] ^= 1;
-      if (inspect(board, blank, marks).solved) {
-        remaining.delete(cell);
-        added = true;
-        break;
-      }
-      for (const e of cell) marks[e] ^= 1;
-    }
-    if (!added) break;
-  }
-  if (marks.reduce((a, b) => a + b) < board.vertices.length * 0.66) return null;
-  return cells.map(cell => cell.reduce((sum, e) => sum + marks[e], 0));
-}
-
 const packs = {};
 for (const [name, size, fraction, min, budget] of [
   ['easy', 5, .78, 1, 15],
@@ -56,19 +19,8 @@ for (const [name, size, fraction, min, budget] of [
   const board = grid(size);
   const puzzles = new Set();
   for (let trial = 0; puzzles.size < 20 && trial < 3000; trial++) {
-    const clues = grow(board);
-    if (!clues) continue;
-    let last = solve(board, clues.join(''), budget);
-    if (last.solutions !== 1 || last.exhausted) continue;
-    for (const i of shuffle(clues.map((_, i) => i))) {
-      const saved = clues[i];
-      clues[i] = '.';
-      const result = solve(board, clues.join(''), budget);
-      if (result.solutions !== 1 || result.exhausted) clues[i] = saved;
-      else last = result;
-      if (clues.filter(c => c !== '.').length <= fraction * clues.length && last.nodes >= min) break;
-    }
-    if (last.nodes >= min) puzzles.add(clues.join(''));
+    const puzzle = candidate(board, random, { min, max: budget, density: fraction });
+    if (puzzle) puzzles.add(puzzle.clues);
   }
   console.log(name, puzzles.size);
   if (puzzles.size < 20) throw new Error('Not enough puzzles');

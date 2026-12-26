@@ -1,4 +1,5 @@
-﻿import test from 'node:test';
+﻿import { generate, SIZES } from '../slitherlink_generator.js';
+import test from 'node:test';
 import assert from 'node:assert/strict';
 import { EMPTY, LINE, CROSS, grid, inspect, solve, hint } from '../slitherlink_engine.js';
 import { SLITHERLINK_PACKS as packs } from '../slitherlink_packs.js';
@@ -75,3 +76,31 @@ for (const [level, puzzles] of Object.entries(packs)) {
     assert.equal(loops.size, puzzles.length);
   });
 }
+
+test('all 24 generated combinations are unique and match the requested search grade', () => {
+  assert.deepEqual(SIZES, [5, 7, 9, 10, 12, 15]);
+  for (const size of SIZES) {
+    const board = grid(size);
+    for (const [level, min, max] of [
+      ['easy', 1, 1], ['medium', 3, 15], ['hard', 17, 65], ['extreme', 67, 500],
+    ]) {
+      const { clues, solution } = generate(size, level, 4201);
+      assert.equal(clues.length, size * size);
+      const result = solve(board, clues);
+      assert.equal(result.solutions, 1);
+      assert.equal(result.exhausted, false);
+      assert.ok(result.nodes >= min && result.nodes <= max);
+      assert.deepEqual(result.solution, solution);
+      assert.ok(inspect(board, clues, solution).solved);
+    }
+  }
+});
+
+test('seeds reproduce boards and invalid generation requests are rejected', () => {
+  const a = generate(7, 'extreme', 1);
+  assert.deepEqual(generate(7, 'extreme', 1), a);
+  assert.notEqual(generate(7, 'extreme', 4294967295).clues, a.clues);
+  assert.throws(() => generate(99, 'easy', 42));
+  assert.throws(() => generate(7, 'constructor', 42));
+  for (const seed of [0, -1, 4.5, 4294967296]) assert.throws(() => generate(7, 'easy', seed));
+});

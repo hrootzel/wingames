@@ -16,6 +16,7 @@
         <h1>Slitherlink</h1>
         <p class="subtitle">Connect the dots to form one continuous loop.</p>
       </div>
+      <button id="btn-zoom" class="secondary" aria-controls="viewport" aria-pressed="false" hidden>Zoom in</button>
       <button id="settings-toggle" class="icon-button" aria-haspopup="dialog" aria-label="Settings" title="Settings">&#9881;</button>
     </header>
     <section class="board hashi-board" aria-label="Slitherlink puzzle">
@@ -39,25 +40,29 @@
       <div class="options-row hashi-options">
         <label>Difficulty
           <select id="diff-select">
-            <option value="easy">Easy · 5×5</option>
-            <option value="medium">Medium · 7×7</option>
-            <option value="hard">Hard · 9×9</option>
-            <option value="extreme">Extreme · 10×10</option>
+            <option value="easy">Easy</option>
+            <option value="medium">Medium</option>
+            <option value="hard">Hard</option>
+            <option value="extreme">Extreme</option>
           </select>
         </label>
         <label>Puzzle <select id="puzzle-select"></select></label>
         <div class="hashi-option-actions control-group">
           <button id="btn-random" class="secondary">Random</button>
           <button id="btn-new">Next puzzle</button>
+          <button id="btn-generate" aria-haspopup="dialog">Generate…</button>
         </div>
       </div>
       <div class="hashi-surface-wrap">
-        <svg id="surface" role="group" aria-label="Slitherlink edges" aria-describedby="instructions"></svg>
+        <div id="viewport">
+          <svg id="surface" role="group" aria-label="Slitherlink edges" aria-describedby="instructions"></svg>
+        </div>
       </div>
       <div class="mark-tools" role="group" aria-label="Drawing tools">
         <button id="cycle" aria-pressed="true">Line</button>
         <button id="cross" aria-pressed="false">× Mark</button>
         <button id="erase" aria-pressed="false">Erase</button>
+        <button id="btn-share" hidden>Copy link</button>
       </div>
     </section>
     <div class="tips" id="instructions">
@@ -67,6 +72,24 @@
       Use arrow keys to move, R to switch direction, Space to cycle and Ctrl/Cmd+Z to undo.
     </div>
   </main>
+
+  <dialog id="generator" class="ms-modal-card" aria-labelledby="generator-title">
+    <header class="ms-modal-header"><h2 id="generator-title">Generate puzzle</h2></header>
+    <form id="generate-form">
+      <div class="ms-form">
+        <label>Board size <select id="gen-size"></select></label>
+        <label>Difficulty <select id="gen-level"></select></label>
+        <label>Seed <input id="gen-seed" type="text" inputmode="numeric" placeholder="Random"></label>
+        <p class="gen-note">Leave the seed blank for a fresh puzzle. Use the same size, difficulty and seed to replay a board.</p>
+        <p id="gen-status" role="status"></p>
+      </div>
+      <p id="current-seed" class="gen-note"></p>
+      <div class="ms-actions">
+        <button type="button" id="gen-cancel" class="secondary">Cancel</button>
+        <button type="submit" id="gen-start">Generate</button>
+      </div>
+    </form>
+  </dialog>
 
   <dialog id="settings-modal" class="ms-modal-card" aria-labelledby="settings-title">
     <header class="ms-modal-header"><h2 id="settings-title">Settings</h2>
