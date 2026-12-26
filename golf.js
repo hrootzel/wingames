@@ -457,7 +457,6 @@ function renderWaste() {
 }
 
 function renderTableau() {
-  tableauEl.innerHTML = '';
   const wasteTop = getWasteTop();
   const playable = new Set();
   if (options.showHints && !state.holeOver) {
@@ -471,6 +470,7 @@ function renderTableau() {
     }
   }
   const spacing = cardLayout.metrics.stackSpacing;
+  tableauEl.innerHTML = '';
   state.tableau.forEach((stack, colIdx) => {
     const col = cardRenderer.createStackElement({
       className: 'tableau-col', dataset: { col: colIdx }, length: stack.length, spacing,

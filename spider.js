@@ -313,9 +313,11 @@ function buildCardVisual(card) {
 
 function render() {
   // tableau
+  // Measuring an empty tableau can shrink the page and reset the scroll position.
+  const spacings = state.tableau.map(stack => getStackSpacing(stack.length));
   tableauEl.innerHTML = '';
   state.tableau.forEach((stack, colIdx) => {
-    const spacing = getStackSpacing(stack.length);
+    const spacing = spacings[colIdx];
     const col = cardRenderer.createStackElement({
       className: 'tableau-col', dataset: { col: colIdx }, length: stack.length, spacing,
     });

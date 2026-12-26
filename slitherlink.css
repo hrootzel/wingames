@@ -1,0 +1,156 @@
+﻿/* Use Hashi's board, panels and theme tokens for this grid puzzle. */
+.slitherlink {
+  --loop: #59d5ff;
+  --good: #71e5b5;
+  --error: #ff8989;
+  --mark: #a4afc5;
+  --hint: #ffd052;
+}
+.slitherlink[data-theme="light"] {
+  --loop: #075fc6;
+  --good: #08744b;
+  --error: #b81d39;
+  --mark: #59647a;
+  --hint: #ac5c00;
+  color-scheme: light;
+}
+.slitherlink .hashi-options { background: var(--hb-tip-bg); }
+.slitherlink .hashi-options label { color: inherit; }
+.slitherlink select {
+  color: var(--hb-page-text);
+  background: var(--hb-panel-light);
+  border-color: var(--hb-border);
+}
+.slitherlink #puzzle-select { min-width: 86px; }
+.slitherlink .hashi-actions button { min-width: 68px; }
+#status { color: var(--hb-status); font-size: 13px; min-height: 2.5em; }
+.slitherlink .hashi-surface-wrap {
+  background: var(--hb-tip-bg);
+  border-radius: 10px;
+  padding: 6px;
+}
+#btn-zoom { margin-left: auto; }
+#viewport {
+  width: min(100%, clamp(300px, 100dvh - 324px, 720px));
+  aspect-ratio: 1;
+  overflow: hidden;
+  min-width: 0;
+}
+#viewport.zoomed { overflow: auto; overscroll-behavior: contain; }
+#viewport.zoomed #surface { width: max(160%, var(--full-size)); touch-action: pan-x pan-y; }
+#surface {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  background: var(--hb-surface-bg);
+  border-radius: 10px;
+  touch-action: none;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+#surface text {
+  fill: var(--hb-page-text);
+  font: 600 23px 'Trebuchet MS', sans-serif;
+  pointer-events: none;
+  text-anchor: middle;
+}
+#surface .done { fill: var(--good); }
+#surface .conflict { fill: var(--error); }
+#surface circle { fill: var(--hb-bridge); pointer-events: none; }
+#surface circle.joined { fill: var(--loop); }
+#surface circle.conflict { fill: var(--error); }
+.edge { cursor: pointer; outline: none; }
+.edge .hit { fill: transparent; }
+.edge line, .edge .x { pointer-events: none; stroke-linecap: round; }
+.edge line { stroke: transparent; stroke-width: 2; }
+.grid .edge line { stroke: var(--hb-surface-grid); stroke-dasharray: 3 5; }
+.edge .x { display: none; fill: none; stroke: var(--mark); stroke-width: 3; }
+.edge.cross .x { display: block; }
+.edge.line line { stroke: var(--loop); stroke-width: 5; stroke-dasharray: none; }
+.edge.error line, .edge.error .x { stroke: var(--error); }
+.edge.hint .hit, .edge:focus-visible .hit { fill: var(--hint); fill-opacity: .28; }
+.edge.hint .hit { stroke: var(--hint); stroke-width: 1.5; }
+@media (hover: hover) {
+  .edge:hover .hit { fill: var(--loop); fill-opacity: .15; }
+}
+.mark-tools { display: flex; gap: 6px; justify-content: center; margin-top: 10px; }
+.mark-tools button[aria-pressed=false] {
+  background: var(--hb-panel-light);
+  border: 1px solid var(--hb-border);
+  color: var(--hb-page-text);
+  box-shadow: none;
+}
+.slitherlink dialog { margin: auto; max-height: 94dvh; }
+.slitherlink dialog::backdrop { background: var(--hb-modal-overlay); }
+@media (max-width: 760px), (max-height: 620px) {
+  body.slitherlink #app { margin: 0 auto; padding: 5px; max-width: 100%; }
+  .slitherlink .board { margin-top: 5px; padding: 5px; }
+  .slitherlink .hashi-topbar { display: flex; flex-wrap: wrap; gap: 4px; padding: 5px; }
+  .slitherlink .hashi-top-left, .slitherlink .hashi-actions { width: 100%; }
+  .slitherlink .hashi-actions button { flex: 1; min-width: 0; }
+  .slitherlink .hashi-actions, .slitherlink .hashi-options { gap: 4px; }
+  .slitherlink button, .slitherlink select { padding: 8px 5px; font-size: 13px; }
+  .slitherlink .hashi-options { margin-top: 4px; padding: 4px; font-size: 12px; justify-content: space-between; }
+  .slitherlink .hashi-options label { gap: 4px; }
+  .slitherlink .hashi-options select { min-width: 0; }
+  .slitherlink #puzzle-select { min-width: 0; }
+  .slitherlink .hashi-option-actions { margin-left: 0; }
+  .slitherlink .hashi-surface-wrap { padding: 0; margin-top: 5px; }
+  .slitherlink .subtitle { display: none; }
+  .slitherlink .mark-tools { margin-top: 5px; }
+  .slitherlink .mark-tools button { min-width: 76px; }
+}
+@media (max-height: 560px) and (min-width: 640px) {
+  .slitherlink .board { display: grid; grid-template-columns: 1fr minmax(240px, 32%); gap: 6px; }
+  .slitherlink .hashi-surface-wrap { grid-area: 1 / 1 / 4; margin: 0; align-items: center; }
+  #viewport { width: min(100%, max(260px, 100dvh - 84px)); }
+  .slitherlink .hashi-actions { display: grid; grid-template-columns: repeat(3, 1fr); }
+  .slitherlink .hashi-options { flex-direction: column; align-items: stretch; }
+  .slitherlink .hashi-options label { justify-content: space-between; }
+  .slitherlink .hashi-option-actions { justify-content: center; }
+}
+
+
+@media (max-height: 610px) and (max-width: 639px) {
+  #viewport { width: min(100%, max(252px, 100dvh - 306px)); }
+  .slitherlink .hashi-top-left { gap: 0; }
+  .slitherlink .hashi-options, .slitherlink .hashi-topbar { padding: 3px; }
+  .slitherlink button, .slitherlink select { padding-block: 6px; }
+}
+
+.slitherlink #diff-select { min-width: 98px; }
+.slitherlink #puzzle-select { width: 116px; }
+#generator label { justify-content: space-between; }
+#generator input, #generator select {
+  width: 55%;
+  padding: 9px;
+  background: var(--hb-input-bg);
+  color: inherit;
+  border: 1px solid var(--hb-input-border);
+  border-radius: 8px;
+  font: inherit;
+}
+.gen-note, #gen-status { margin: 0; line-height: 1.45; font-size: 14px; }
+#gen-status:empty { display: none; }
+#gen-status { font-weight: bold; }
+.slitherlink #btn-share { background: var(--hb-panel-light); color: inherit; border: 1px solid var(--hb-border); }
+@media (max-width: 760px) {
+  .slitherlink .hashi-options { display: grid; grid-template-columns: auto auto; }
+  .slitherlink .hashi-options label { justify-content: space-between; }
+  .slitherlink .hashi-option-actions { grid-column: 1 / -1; }
+  .slitherlink .hashi-option-actions button { flex: 1; }
+  .slitherlink #diff-select { min-width: 0; width: 82px; }
+  .slitherlink #puzzle-select { width: 99px; }
+  .slitherlink .mark-tools button { min-width: 0; padding-inline: 9px; }
+}
+@media (max-width: 360px) {
+  .slitherlink #diff-select { width: 78px; }
+  .slitherlink #puzzle-select { width: 94px; font-size: 12px; padding-inline: 2px; }
+  .slitherlink .hashi-options label { gap: 1px; font-size: 11px; }
+}
+@media (max-height: 560px) and (min-width: 640px) {
+  .slitherlink .hashi-options { display: flex; }
+  .slitherlink .hashi-option-actions { gap: 3px; }
+  .slitherlink .hashi-option-actions button { padding-inline: 4px; font-size: 12px; flex: auto; }
+  .slitherlink .mark-tools button { min-width: 0; padding-inline: 6px; }
+}
