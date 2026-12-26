@@ -1,12 +1,16 @@
 ﻿/**
- * Klondike Solitaire.
+ * Shared play and rendering for Klondike, Yukon and Russian Solitaire.
  */
 
 import { bindCardSettings } from './card_settings.js';
 import { SfxEngine } from './sfx_engine.js';
 import { BANK_KLONDIKE } from './card_sfx_banks.js';
-import { createGameCardRenderer, SUITS, cardColor } from './card_renderer.js';
+import { createGameCardRenderer, SUITS, VALUE_LABELS, cardColor } from './card_renderer.js';
 import { CardLayout, calcStackSpacing, createDragPreviewCache, hideDragPreview } from './card_layout.js';
+
+const variant = document.body.dataset.solitaire ?? 'klondike';
+const hasStock = variant === 'klondike';
+const sameSuit = variant === 'russian';
 
 const sfx = new SfxEngine({ master: 0.6 });
 const cardRenderer = createGameCardRenderer(render);
@@ -43,6 +47,7 @@ const stockEl = document.getElementById('stock');
 const wasteEl = document.getElementById('waste');
 const foundationEls = Array.from(document.querySelectorAll('.foundation'));
 const scoreEl = document.getElementById('score');
+const homeCountEl = document.getElementById('home-count');
 const timeEl = document.getElementById('time');
 const statusEl = document.getElementById('status');
 const undoBtn = document.getElementById('undo');
@@ -167,6 +172,17 @@ function newGame() {
     tableau.push(stack);
   }
 
+  // Yukon and Russian use the remaining 24 cards as four extra face-up
+  // cards on each column except the first, leaving no stock.
+  if (!hasStock) {
+    for (const stack of tableau.slice(1)) {
+      for (const card of deck.splice(0, 4)) {
+        card.faceUp = true;
+        stack.push(card);
+      }
+    }
+  }
+
   state = {
     stock: deck,
     waste: [],
@@ -212,8 +228,9 @@ function canMoveToTableau(card, stack) {
     return card.value === 13;
   }
   const top = stack[stack.length - 1];
-  const differentColor = cardColor(card.suit) !== cardColor(top.suit);
-  return differentColor && card.value === top.value - 1;
+  // Only the leading card of a moved group has to fit its destination.
+  if (card.value !== top.value - 1) return false;
+  return sameSuit ? card.suit === top.suit : cardColor(card.suit) !== cardColor(top.suit);
 }
 
 function getRedealThreshold() {
@@ -528,7 +545,8 @@ function startWinCelebration() {
   overlay.className = 'win-overlay';
   const msg = document.createElement('div');
   msg.className = 'win-message';
-  msg.textContent = `You win! Score: ${state.score} Time: ${formatTime(state.timeSeconds)} (New Game to restart)`;
+  const score = options.scoreMode === 'none' ? '' : `Score: ${state.score} ? `;
+  msg.textContent = `You win! ${score}Time: ${formatTime(state.timeSeconds)}`;
   overlay.appendChild(msg);
   document.body.appendChild(overlay);
 
@@ -654,12 +672,37 @@ function startWinCelebration() {
   fx.rafId = requestAnimationFrame(step);
 }
 
+function groupHint() {
+  const cards = peekSelectedCards();
+  if (!cards.length) return sameSuit
+    ? 'Move any face-up group. Build down by suit.'
+    : 'Move any face-up group. Alternate colors.';
+  const lead = cards[0];
+  const group = cards.length === 1 ? '1 card' : `${cards.length} cards`;
+  if (cards.length === 1 && selection.source === 'tableau' &&
+      canMoveToFoundation(lead, state.foundations[getFoundationIndex(lead.suit)])) {
+    return 'This card can move to a foundation.';
+  }
+  if (lead.value === 13) return `${group} selected. Move to an empty column.`;
+  const rank = VALUE_LABELS[lead.value + 1];
+  const target = sameSuit
+    ? `the ${rank} of ${lead.suit}`
+    : `a ${cardColor(lead.suit) === 'red' ? 'black' : 'red'} ${rank}`;
+  return `${group} selected. Build on ${target}.`;
+}
+
 function updateStatus() {
-  scoreEl.textContent = options.scoreMode === 'none' ? '-' : state.score.toString();
   timeEl.textContent = formatTime(state.timeSeconds);
-  const drawLabel = options.drawCount === 1 ? 'Draw 1' : 'Draw 3';
-  const modeLabel = options.scoreMode === 'none' ? 'No score' : options.scoreMode === 'standard' ? 'Standard score' : 'Vegas score';
-  statusEl.textContent = state.won ? 'You win! Click New Game to play again.' : `${drawLabel} | ${modeLabel}`;
+  let status;
+  if (hasStock) {
+    scoreEl.textContent = options.scoreMode === 'none' ? '-' : state.score.toString();
+    const mode = options.scoreMode === 'none' ? 'No score' : options.scoreMode === 'standard' ? 'Standard score' : 'Vegas score';
+    status = `Draw ${options.drawCount} | ${mode}`;
+  } else {
+    homeCountEl.textContent = state.foundations.reduce((count, stack) => count + stack.length, 0);
+    status = groupHint();
+  }
+  statusEl.textContent = state.won ? 'You win! Click New Game to play again.' : status;
   undoBtn.disabled = undoSnapshot === null;
 }
 
@@ -786,6 +829,7 @@ function attemptDrop(clientX, clientY) {
 }
 
 function handlePointerDown(ev) {
+  if (state.won) return;
   unlockAudio();
   const cardEl = ev.target instanceof HTMLElement ? ev.target.closest('.card') : null;
   if (!cardEl) return;
@@ -956,8 +1000,10 @@ function renderTableau() {
 }
 
 function render() {
-  renderStock();
-  renderWaste();
+  if (hasStock) {
+    renderStock();
+    renderWaste();
+  }
   renderFoundations();
   renderTableau();
   updateStatus();
@@ -977,11 +1023,9 @@ function attachEvents() {
     onUpdate: () => state && render(),
   });
 
-  stockEl.addEventListener('click', () => {
-    handleStockClick();
-  });
+  stockEl?.addEventListener('click', handleStockClick);
 
-  wasteEl.addEventListener('click', (ev) => {
+  wasteEl?.addEventListener('click', (ev) => {
     const target = ev.target instanceof HTMLElement ? ev.target.closest('.card') : null;
     if (!target) return;
     const idx = state.waste.length - 1;
@@ -1039,6 +1083,12 @@ function attachEvents() {
     newGame();
   });
   autoBtn.addEventListener('click', autoMoveAll);
+
+  if (!hasStock) {
+    options = { scoreMode: 'none' };
+    bindCardSettings();
+    return;
+  }
 
   bindCardSettings({
     storageKey: 'wingames.klondike',
