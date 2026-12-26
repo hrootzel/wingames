@@ -1,4 +1,5 @@
-﻿import { bindCardSettings, writeSetting } from './card_settings.js';
+﻿import { createChainView } from './dominoes_view.js';
+import { bindCardSettings, writeSetting } from './card_settings.js';
 import { RESERVE, deal, act, legalMoves, recommend, ends, isMatador } from './dominoes_engine.js';
 
 const $ = id => document.getElementById(id);
@@ -36,72 +37,37 @@ function tileElement(tile) {
   return el;
 }
 
-// Compare folds in tile-width units. Traditional doubles stand across the
-// chain. Matador doubles stay in line. Each extra row reverses direction.
-function layout(width, height) {
-  const sizes = state.chain.map(([a, b]) => state.mode === 'traditional' && a === b ? 1 : 2);
-  let best = { unit: 0 };
-  for (let columns = 1; columns <= sizes.length; columns++) {
-    const rows = [];
-    for (let i = 0; i < sizes.length; i += columns) {
-      const row = sizes.slice(i, i + columns);
-      const length = row.reduce((sum, n) => sum + n, 0) + (row.length - 1) * 0.12;
-      rows.push({ length, sizes: row });
-    }
-    const span = Math.max(...rows.map(row => row.length));
-    const unit = Math.min(62, (width - 68) / span, (height - 10) / (rows.length * 2.35));
-    if (unit >= best.unit) best = { rows, unit, span };
-  }
-  return best;
-}
+const UNIT = 56;
+const GAP = 5;
+const view = createChainView($('board'), $('train'), $('view-controls'), UNIT);
 
 function drawTrain() {
   const train = $('train');
   train.replaceChildren();
   $('empty').hidden = !!state.chain.length;
-  if (!state.chain.length) return;
-  const width = train.clientWidth;
-  const height = train.clientHeight;
-  if (width < 70 || !height) return;
-  const { rows, unit, span } = layout(width, height);
-  const links = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-  links.setAttribute('class', 'links');
-  links.setAttribute('aria-hidden', 'true');
-  train.append(links);
-  let index = 0;
-  let previous;
-  const markers = [];
-  rows.forEach((row, i) => {
-    const dir = i % 2 ? -1 : 1;
-    const y = height / 2 + (i - (rows.length - 1) / 2) * unit * 2.35;
-    let x = (width - dir * span * unit) / 2;
-    if (i === 0) markers.push([x - 17, y]);
-    if (previous) {
-      const edge = x - dir * Math.min(24, unit);
-      const line = document.createElementNS(links.namespaceURI, 'path');
-      line.setAttribute('d', 'M' + previous.x + ' ' + previous.y + ' C' + edge + ' ' + previous.y + ' ' + edge + ' ' + y + ' ' + x + ' ' + y);
-      links.append(line);
-    }
-    for (const size of row.sizes) {
-      const tile = state.chain[index];
-      const el = tileElement(tile);
-      el.setAttribute('role', 'img');
-      el.setAttribute('aria-label', tileName(tile));
-      el.classList.toggle('latest', tile === latest);
-      el.style.width = unit + 'px';
-      el.style.left = x + dir * size * unit / 2 + 'px';
-      el.style.top = y + 'px';
-      const rotation = size === 1 ? 0 : -90 * dir;
-      el.style.transform = 'translate(-50%, -50%) rotate(' + rotation + 'deg)';
-      train.append(el);
-      x += dir * (size + 0.12) * unit;
-      index++;
-    }
-    previous = { x: x - dir * 0.12 * unit, y };
-    if (i === rows.length - 1) markers.push([previous.x + dir * 17, y]);
-  });
+  if (!state.chain.length) {
+    view.update(0);
+    return;
+  }
+
+  let length = 0;
+  for (const tile of state.chain) {
+    const crosswise = state.mode === 'traditional' && tile[0] === tile[1];
+    const width = crosswise ? UNIT : UNIT * 2;
+    const el = tileElement(tile);
+    el.setAttribute('role', 'img');
+    el.setAttribute('aria-label', tileName(tile));
+    el.classList.toggle('latest', tile === latest);
+    el.style.width = UNIT + 'px';
+    el.style.left = length + width / 2 + 'px';
+    el.style.top = '0';
+    el.style.transform = 'translate(-50%, -50%) rotate(' + (crosswise ? 0 : -90) + 'deg)';
+    train.append(el);
+    length += width + GAP;
+  }
+
   const moves = chosenMoves();
-  markers.forEach(([x, y], end) => {
+  ends(state.chain).forEach((value, end) => {
     const options = moves.filter(m => m.end === end);
     const marker = button(endName(end), () => {
       if (options.length === 1) perform(options[0]);
@@ -114,11 +80,10 @@ function drawTrain() {
     marker.className = 'marker';
     marker.dataset.end = end;
     marker.disabled = !options.length;
-    marker.setAttribute('aria-label', 'End ' + endName(end) + ', ' + ends(state.chain)[end]);
-    marker.style.left = x + 'px';
-    marker.style.top = y + 'px';
+    marker.setAttribute('aria-label', 'End ' + endName(end) + ', ' + value);
     train.append(marker);
   });
+  view.update(length - GAP, latest === state.chain[0]);
 }
 
 function resetChoice() {
@@ -330,5 +295,4 @@ $('new-game').onclick = () => requestMatch(state.mode);
 for (const mode of ['traditional', 'matador']) {
   $(mode).onclick = () => { if (mode !== state.mode) requestMatch(mode); };
 }
-new ResizeObserver(drawTrain).observe($('board'));
 start(true);

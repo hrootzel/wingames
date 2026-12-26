@@ -27,13 +27,20 @@
       <div class="player"><strong></strong><span></span><b></b></div>
     </section>
     <div class="frame">
-      <div id="board" aria-label="Domino chain">
+      <div id="board" role="region" aria-label="Domino chain">
         <div id="train"></div>
         <div id="empty">
           <div class="emblem" aria-hidden="true"></div>
           <strong id="opening"></strong>
           <span id="rule"></span>
         </div>
+      </div>
+      <div id="view-controls" role="group" aria-label="Board navigation" hidden>
+        <button id="show-a" aria-label="Show end A" title="Show end A">← A</button>
+        <button id="zoom-out" aria-label="Zoom out" title="Zoom out">−</button>
+        <button id="fit" title="Fit whole chain">Fit</button>
+        <button id="zoom-in" aria-label="Zoom in" title="Zoom in">+</button>
+        <button id="show-b" aria-label="Show end B" title="Show end B">B →</button>
       </div>
     </div>
     <section id="play" aria-label="Turn controls">
@@ -51,6 +58,7 @@
     <details>
       <summary>How to play</summary>
       <p>Each player starts with seven tiles. Empty your hand first. Pick a tile, then choose end A or B. If you can play only one way, the matching end is highlighted. Tap Hint for a suggested play.</p>
+      <p>Drag the mat to pan. Pinch with two fingers or use the mouse wheel to zoom. Fit shows the whole chain. The A and B arrows jump to the corresponding end.</p>
       <p><b>Traditional</b> · Match equal numbers, including blanks. Doubles lie across the line. Only the two marked ends are open.</p>
       <p><b>Matador</b> · Touching numbers must add to seven. The gold tiles 0–0, 1–6, 2–5 and 3–4 can touch anything, including a blank. Choose which number faces out. The next player must make seven with that number or play another gold tile.</p>
       <p>You may draw instead of playing. When blocked, keep drawing until you can play or only two tiles remain in the boneyard. Those two stay out of play. Pass only when you can neither draw nor play.</p>

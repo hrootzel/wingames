@@ -45,7 +45,7 @@ test('pass-and-play hides both hands, Matador allows either orientation on a bla
   await expect(page.locator('#train .tile').last()).toHaveAttribute('aria-label', '6–1');
 });
 
-test('a full traditional round fits a long folded train and scores the remaining hand', async ({ page }, info) => {
+test('a full traditional round supports navigating a long straight chain and scores the remaining hand', async ({ page }, info) => {
   // Euler trail through the double-six set. Draw twelve extras on turns 2-13
   // so play continues to the maximum 25 tiles before one hand empties.
   const trail = [0,6,6,5,5,4,4,6,3,5,2,4,3,3,2,2,6,1,5,0,4,1,3,0,2,1,1,0,0];
@@ -76,6 +76,17 @@ test('a full traditional round fits a long folded train and scores the remaining
   }, tiles);
   await expect(page.locator('#train .tile')).toHaveCount(25);
   await expect(page.locator('#status')).toContainText('Player 1 +2');
+  await expect(page.locator('#train svg')).toHaveCount(0);
+  await page.locator('#show-a').tap();
+  const board = await page.locator('#board').boundingBox();
+  const a = page.locator('.marker[data-end="0"]');
+  const b = page.locator('.marker[data-end="1"]');
+  expect((await a.boundingBox()).x).toBeGreaterThan(board.x);
+  expect((await b.boundingBox()).x).toBeGreaterThan(board.x + board.width);
+  await page.locator('#show-b').tap();
+  expect((await a.boundingBox()).x).toBeLessThan(board.x);
+  expect((await b.boundingBox()).x + 32).toBeLessThan(board.x + board.width);
+  await page.locator('#fit').tap();
   for (const [width, height] of [[320,568], [390,844], [844,390], [1366,768], [1920,1080]]) {
     await page.setViewportSize({ width, height });
     await page.waitForTimeout(100);
@@ -83,7 +94,9 @@ test('a full traditional round fits a long folded train and scores the remaining
     const fits = await page.evaluate(() => {
       const table = document.querySelector('#board').getBoundingClientRect();
       const pieces = [...document.querySelectorAll('#train .tile, #train .marker')].map(e => e.getBoundingClientRect());
+      const center = pieces[0].top + pieces[0].height / 2;
       return document.documentElement.scrollWidth <= innerWidth && pieces.every((r, i) =>
+        Math.abs(r.top + r.height / 2 - center) < 0.1 &&
         r.left >= table.left - 0.1 && r.top >= table.top - 0.1 &&
         r.right <= table.right + 0.1 && r.bottom <= table.bottom + 0.1 &&
         pieces.slice(0, i).every(s => s.right <= r.left || r.right <= s.left || s.bottom <= r.top || r.bottom <= s.top));
@@ -93,4 +106,79 @@ test('a full traditional round fits a long folded train and scores the remaining
   await page.getByText('Next Round', {exact:true}).tap();
   await expect(page.locator('#round')).toHaveText('Round 2');
   await expect(page.locator('#status')).toContainText('Player 2');
+});
+
+async function openBoard(page) {
+  await page.addInitScript(() => {
+    localStorage.setItem('wingames.dominoes', JSON.stringify({ opponent: 'local' }));
+    Math.random = () => .99999;
+  });
+  await page.goto('/dominoes.html');
+  await page.getByText('Show my tiles').click();
+  await page.locator('.rack-tile').nth(1).click();
+  await page.locator('#choices .primary').click();
+  await page.getByText('Show my tiles').click();
+  await page.locator('.rack-tile').first().click();
+}
+
+test('pinch zoom anchors the midpoint and continues as a single-finger pan', async ({ page }) => {
+  await openBoard(page);
+  const client = await page.context().newCDPSession(page);
+  const touch = (type, touchPoints) => client.send('Input.dispatchTouchEvent', { type, touchPoints });
+  const tile = page.locator('#train .tile');
+  const before = await tile.boundingBox();
+  const x = before.x + before.width / 2;
+  const y = before.y + before.height / 2;
+  const hand = await page.locator('#hand').boundingBox();
+  await touch('touchStart', [{ x: x - 42, y, id: 1 }, { x: x + 42, y, id: 2 }]);
+  await touch('touchMove', [{ x: x - 84, y, id: 1 }, { x: x + 84, y, id: 2 }]);
+  await expect.poll(async () => (await tile.boundingBox()).width).toBeCloseTo(before.width * 2, 0);
+  const zoomed = await tile.boundingBox();
+  expect(zoomed.x + zoomed.width / 2).toBeCloseTo(x, 0);
+  await touch('touchEnd', []);
+  await touch('touchStart', [{ x, y, id: 3 }]);
+  await touch('touchMove', [{ x: x + 25, y: y - 21, id: 3 }]);
+  await touch('touchEnd', []);
+  const after = await tile.boundingBox();
+  expect(after.x - zoomed.x).toBeCloseTo(25, 0);
+  expect(after.y - zoomed.y).toBeCloseTo(-21, 0);
+  expect(await page.locator('#hand').boundingBox()).toEqual(hand);
+  expect(await page.evaluate(() => scrollY)).toBe(0);
+  await page.locator('#fit').tap();
+  await page.locator('#train .marker:enabled').tap();
+  await expect(page.locator('#train .tile')).toHaveCount(2);
+});
+
+test.describe('desktop mat', () => {
+  test.use({ isMobile: false, hasTouch: false, viewport: { width: 1100, height: 800 } });
+  test('wheel anchors the cursor and marker drags do not play tiles', async ({ page }) => {
+    await openBoard(page);
+    const tile = page.locator('#train .tile');
+    const before = await tile.boundingBox();
+    const x = before.x + 18;
+    await page.mouse.move(x, before.y + 12);
+    await page.mouse.wheel(0, -160);
+    await expect.poll(async () => (await tile.boundingBox()).width).toBeGreaterThan(before.width);
+    const zoomed = await tile.boundingBox();
+    expect((x - zoomed.x) / zoomed.width).toBeCloseTo(18 / before.width, 2);
+    await page.mouse.wheel(0, 160);
+    await expect.poll(async () => (await tile.boundingBox()).width).toBeCloseTo(before.width, 0);
+    expect(await page.evaluate(() => scrollY)).toBe(0);
+    await page.locator('#zoom-in').click();
+    expect((await tile.boundingBox()).width).toBeGreaterThan(before.width);
+    await page.locator('#zoom-out').click();
+    expect((await tile.boundingBox()).width).toBeCloseTo(before.width, 0);
+    const marker = page.locator('.marker:enabled');
+    const box = await marker.boundingBox();
+    await page.mouse.move(box.x + 16, box.y + 16);
+    await page.mouse.down();
+    await page.mouse.move(box.x + 106, box.y + 56, { steps: 5 });
+    await page.mouse.up();
+    await expect(tile).toHaveCount(1);
+    const after = await tile.boundingBox();
+    expect(after.x - before.x).toBeCloseTo(90, 0);
+    expect(after.y - before.y).toBeCloseTo(40, 0);
+    await marker.click();
+    await expect(tile).toHaveCount(2);
+  });
 });
