@@ -1,0 +1,87 @@
+﻿<!doctype html>
+<html lang="en" class="card-game">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>Backgammon</title>
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="backgammon.css">
+</head>
+<body>
+  <main id="app">
+    <header class="app-header">
+      <h1>Backgammon</h1>
+      <div class="tools">
+        <button id="new-game" class="tool">New Game</button>
+        <button id="options" class="icon-button" aria-label="Settings" title="Settings" aria-haspopup="dialog" aria-controls="options-modal">&#9881;</button>
+      </div>
+    </header>
+
+    <div id="table">
+      <div class="player red" id="red">
+        <i class="disc" aria-hidden="true"></i>
+        <strong>Red</strong><span class="role"></span>
+        <span class="score"></span><span class="pips-left"></span>
+        <button class="off" data-place="0"></button>
+      </div>
+      <div id="board" aria-label="Backgammon board">
+        <div class="rail upper"></div>
+        <div class="rail lower"></div>
+        <div class="bar"></div>
+        <div class="lane">
+          <span id="cube" title="Doubling cube"></span>
+          <div id="dice"></div>
+          <span id="direction"></span>
+        </div>
+      </div>
+      <div class="player ivory" id="ivory">
+        <i class="disc" aria-hidden="true"></i>
+        <strong>Ivory</strong><span class="role"></span>
+        <span class="score"></span><span class="pips-left"></span>
+        <button class="off" data-place="0"></button>
+      </div>
+    </div>
+
+    <section class="command">
+      <div id="status" role="status"></div>
+      <div class="actions">
+        <button id="action">Opening roll</button>
+        <button id="double">Double</button>
+        <button id="hint">Hint</button>
+        <button id="undo">Undo</button>
+      </div>
+    </section>
+
+    <details>
+      <summary>How to play</summary>
+      <p>Each player rolls one die to start. Ties reroll automatically. The higher roller plays both dice. Ivory moves from 24 to 1, Red from 1 to 24. The number beside each player shows how many pips remain.</p>
+      <p>Choose a checker, then a highlighted destination. You can also drag. Each die gives one move. Doubles give four. Use as many dice as possible, and the higher one if only one can be used. Tap a die to prefer it when bearing off.</p>
+      <p>Two or more opposing checkers block a point. Landing on a lone opponent sends it to the bar. Enter all checkers from the bar before moving others. Use Undo to revise moves before ending your turn.</p>
+      <p>When all your checkers are in your last six points, move them off the board with the Off button. A larger roll can remove your farthest checker. First to take all 15 off wins.</p>
+      <p>Before rolling you can offer to double the game value if the cube is centered or yours. Declining concedes the current value. Accepting gives the recipient control of the cube. A gammon pays twice the value if the loser has none off, or three times for a backgammon if also on the bar or in the winner’s home.</p>
+    </details>
+  </main>
+  <dialog id="options-modal" class="card-settings ms-modal-card" aria-labelledby="options-title">
+    <header class="ms-modal-header"><h2 id="options-title">Settings</h2></header>
+    <div class="ms-modal-body">
+      <label>Opponent
+        <select id="opponent" data-redeal>
+          <option value="cpu">Computer</option>
+          <option value="local">Two players</option>
+        </select>
+      </label>
+      <label>Computer play
+        <select id="level">
+          <option value="casual">Casual</option>
+          <option value="normal" selected>Standard</option>
+        </select>
+      </label>
+      <label class="checkbox"><input type="checkbox" id="guides" checked> Highlight playable checkers</label>
+      <p class="modal-hint">Next Game keeps the score. New Game or changing opponents resets it.</p>
+    </div>
+    <div class="ms-modal-actions"><button id="options-close">Close</button></div>
+  </dialog>
+  <script type="module" src="backgammon.js"></script>
+</body>
+</html>

@@ -14,6 +14,9 @@ Local, dependency-free implementations of card, puzzle, and arcade games using J
 - **Video Poker**: 9-6 Jacks or Better, hold/draw, pay table highlighting (fixed bet 5).
 - **Blackjack, M.D.**: Configurable deck count/rules (surrender, DAS, double restrictions, soft-17), split/double/surrender buttons, and a built-in basic-strategy hint.
 
+## Board Games
+- **Backgammon**: Play against the computer or a local opponent, with legal moves, hints, undo, a doubling cube and running scores.
+
 ## Puzzle Games
 - **Bombflagger**: Minesweeper-style presets, custom boards, and emoji flags.
 - **Mahjong Solitaire**: Multiple layouts with matching free pairs and solvable-by-construction deals.
