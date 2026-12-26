@@ -1,10 +1,10 @@
-.pyramid #app { max-width: 900px; }
+.pyramid #app { max-width: 1250px; }
 .pyramid .pile.waste { min-width: calc(var(--card-width) + var(--card-gap) * 2); }
 .pyramid-top { align-items: center; }
 
 .pyramid-grid {
   display: grid;
-  grid-template-columns: repeat(13, calc(var(--card-width) * 0.5));
+  grid-template-columns: repeat(14, calc(var(--card-width) * 0.5));
   grid-template-rows: repeat(6, calc(var(--card-height) * 0.35)) auto;
   justify-content: center;
   margin-bottom: 16px;

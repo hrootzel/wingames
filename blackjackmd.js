@@ -2,6 +2,7 @@
 
 import { SfxEngine } from './sfx_engine.js';
 import { BANK_BLACKJACK } from './card_sfx_banks.js';
+import { CardLayout } from './card_layout.js';
 import { CardRenderer, SUITS } from './card_renderer.js';
 const ACTIONS = { STAND: 'stand', HIT: 'hit', DOUBLE: 'double', SPLIT: 'split', SURRENDER: 'surrender' };
 
@@ -40,6 +41,10 @@ let audioUnlocked = false;
 let state;
 
 cardRenderer.applyRowClasses(dealerEl, { scroll: true });
+new CardLayout().init({
+  constraints: [{ columns: 5, element: dealerEl }],
+  observeElements: [dealerEl],
+});
 
 function shuffle(deck) {
   for (let i = deck.length - 1; i > 0; i--) {

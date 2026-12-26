@@ -472,16 +472,18 @@ function renderTableau() {
       }
     }
   }
+  const spacing = cardLayout.metrics.stackSpacing;
   state.tableau.forEach((stack, colIdx) => {
-    const col = cardRenderer.createStackElement({ className: 'tableau-col' });
-    col.dataset.col = String(colIdx);
+    const col = cardRenderer.createStackElement({
+      className: 'tableau-col', dataset: { col: colIdx }, length: stack.length, spacing,
+    });
     stack.forEach((card, idx) => {
       const el = cardRenderer.getCardElement(card);
       cardRenderer.resetCardInlineStyles(el);
       el.dataset.pile = 'tableau';
       el.dataset.col = String(colIdx);
       el.dataset.index = String(idx);
-      el.style.top = `${idx * cardLayout.metrics.stackSpacing}px`;
+      el.style.top = `${idx * spacing}px`;
       const isPlayable = idx === stack.length - 1 && playable.has(colIdx);
       el.classList.toggle('playable', isPlayable);
       col.appendChild(el);
@@ -615,11 +617,6 @@ function attachEvents() {
       closeModal(optionsModal);
       closeModal(resultModal);
     }
-  });
-
-  window.addEventListener('resize', () => {
-    if (!state) return;
-    render();
   });
 
   // Initialize layout system

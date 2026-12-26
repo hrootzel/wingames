@@ -1,7 +1,8 @@
-// Video Poker (9-6 Jacks or Better), plain JS + emoji/unicode cards.
+// Video Poker (9-6 Jacks or Better).
 
 import { SfxEngine } from './sfx_engine.js';
 import { BANK_VIDEO_POKER } from './card_sfx_banks.js';
+import { CardLayout } from './card_layout.js';
 import { CardRenderer, SUITS } from './card_renderer.js';
 
 const BET = 5;
@@ -35,6 +36,10 @@ const cardRenderer = new CardRenderer();
 let audioUnlocked = false;
 
 cardRenderer.applyRowClasses(cardsEl);
+new CardLayout({ maxScale: 1 }).init({
+  constraints: [{ columns: 5, element: cardsEl }],
+  observeElements: [cardsEl],
+});
 
 let state = initialState();
 const paytableRowEls = new Map();

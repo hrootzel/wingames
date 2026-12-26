@@ -7,6 +7,8 @@
 }
 
 .memory-grid {
+  width: 100%;
+  min-width: 0;
   display: grid;
   grid-template-columns: repeat(4, var(--card-width));
   gap: var(--card-gap);

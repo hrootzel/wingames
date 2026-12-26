@@ -1,11 +1,11 @@
-.tripeaks #app { max-width: 1100px; }
+.tripeaks #app { max-width: 1720px; }
 .tripeaks .pile.waste { min-width: calc(var(--card-width) + var(--card-gap) * 2); }
 .tripeaks-top { align-items: center; }
 
-/* Grid layout for peaks - 19 columns for the 3 peaks structure */
+/* Grid layout for peaks - 20 columns for the 3 peaks structure */
 .tripeaks-grid {
   display: grid;
-  grid-template-columns: repeat(19, calc(var(--card-width) * 0.5));
+  grid-template-columns: repeat(20, calc(var(--card-width) * 0.5));
   grid-template-rows: repeat(3, calc(var(--card-height) * 0.4)) auto;
   justify-content: center;
   margin-bottom: 16px;

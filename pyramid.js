@@ -80,6 +80,7 @@ function removeWasteTop() {
 function setUndo() { undoSnapshot = clone(state); }
 
 function trySelect(loc) {
+  if (pyramidEmpty()) return;
   const card = loc.type === 'pyramid' ? state.pyramid[loc.r][loc.c] : getWasteTop();
   if (!card) return;
   
@@ -91,9 +92,9 @@ function trySelect(loc) {
     state.score += 13;
     state.moves++;
     selected = null;
-    checkWin();
     render();
     statusEl.textContent = 'King removed!';
+    checkWin();
     return;
   }
 
@@ -124,9 +125,9 @@ function trySelect(loc) {
     state.score += 13;
     state.moves++;
     selected = null;
-    checkWin();
     render();
     statusEl.textContent = 'Pair removed!';
+    checkWin();
   } else {
     selected = { ...loc, card };
     render();
@@ -135,6 +136,7 @@ function trySelect(loc) {
 }
 
 function flipStock() {
+  if (pyramidEmpty()) return;
   if (!state.stock.length) {
     statusEl.textContent = 'Stock empty.';
     return;
@@ -145,6 +147,7 @@ function flipStock() {
   selected = null;
   render();
   statusEl.textContent = 'Drew a card.';
+  checkWin();
 }
 
 function undo() {
@@ -195,6 +198,7 @@ function checkWin() {
 }
 
 function render() {
+  document.getElementById('flip-stock').disabled = !state.stock.length || pyramidEmpty();
   renderPyramid();
   renderStock();
   renderWaste();
@@ -293,5 +297,5 @@ document.getElementById('settings-toggle').addEventListener('click', () => setti
 document.getElementById('settings-apply').addEventListener('click', () => settingsModal.classList.add('hidden'));
 optShowHints.addEventListener('change', () => { showHints = optShowHints.checked; render(); });
 
-cardLayout.init({ constraints: [{ columns: 7, element: pyramidEl }], observeElements: [pyramidEl], onUpdate: () => state && render() });
+cardLayout.init({ constraints: [{ columns: 7, gapless: true, element: pyramidEl }], observeElements: [pyramidEl], onUpdate: () => state && render() });
 newGame();

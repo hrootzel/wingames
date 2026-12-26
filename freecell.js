@@ -1,4 +1,4 @@
-import { CardRenderer, SUITS, SUIT_SYMBOLS, cardColor } from './card_renderer.js';
+import { CardRenderer, SUITS, suitIcon, cardColor } from './card_renderer.js';
 import { CardLayout, calcStackSpacing, createDragPreviewCache, hideDragPreview } from './card_layout.js';
 
 const TABLEAU_COLS = 8;
@@ -12,7 +12,6 @@ const SIZE_PRESETS = {
   lg: { width: 104, height: 144, spacing: 28 },
 };
 
-const appEl = document.getElementById('app');
 const freecellsEl = document.getElementById('freecells');
 const foundationsEl = document.getElementById('foundations');
 const tableauEl = document.getElementById('tableau');
@@ -58,8 +57,9 @@ function getStackSpacing(stackLength) {
   const m = cardLayout.metrics;
   return calcStackSpacing({
     stackLength,
-    containerTop: tableauEl?.getBoundingClientRect().top ?? 0,
+    containerTop: tableauEl.getBoundingClientRect().top + window.scrollY,
     cardHeight: m.cardHeight,
+    cardWidth: m.cardWidth,
     baseSpacing: m.stackSpacing,
     minSpacing: 10,
     tightenStart: 12,
@@ -210,8 +210,8 @@ function recordGameEnd(won) {
 }
 
 function applyOptions() {
-  appEl.dataset.cardSize = options.cardSize;
-  document.body.dataset.cardSize = options.cardSize;
+  document.documentElement.dataset.cardSize = options.cardSize;
+  cardLayout.refresh();
   optDealMode.value = options.dealMode;
   optSupermove.checked = options.allowSupermove;
   optDisableCap.checked = options.disableSupermoveCap;
@@ -220,7 +220,6 @@ function applyOptions() {
   optCardSize.value = options.cardSize;
   saveOptions();
   if (!options.outlineValid) clearDropIndicator();
-  render();
 }
 
 function makeMsRand(seed) {
@@ -639,10 +638,11 @@ function renderFoundations() {
     slot.className = 'pile foundation-slot';
     slot.dataset.pile = 'foundation';
     slot.dataset.index = String(i);
-    slot.dataset.suit = SUIT_SYMBOLS[SUITS[i]];
+    slot.dataset.suit = SUITS[i];
     const stack = state.foundations[i];
     if (stack.length === 0) {
       slot.classList.add('empty');
+      slot.append(suitIcon(SUITS[i], 'foundation-suit'));
     } else {
       const card = stack[stack.length - 1];
       slot.appendChild(buildCardElement(card, 'foundation', i, stack.length - 1));
@@ -655,7 +655,9 @@ function renderTableau() {
   tableauEl.innerHTML = '';
   state.tableau.forEach((stack, colIdx) => {
     const spacing = tableauSpacingForStack(stack.length);
-    const col = cardRenderer.createStackElement({ className: 'tableau-col', dataset: { col: colIdx } });
+    const col = cardRenderer.createStackElement({
+      className: 'tableau-col', dataset: { col: colIdx }, length: stack.length, spacing,
+    });
     stack.forEach((card, idx) => {
       const el = buildCardElement(card, 'tableau', colIdx, idx);
       el.style.top = `${idx * spacing}px`;
@@ -1128,10 +1130,6 @@ function attachEvents() {
   optCardSize.addEventListener('change', () => {
     options.cardSize = optCardSize.value;
     applyOptions();
-  });
-
-  window.addEventListener('resize', () => {
-    render();
   });
 
   // Initialize layout system

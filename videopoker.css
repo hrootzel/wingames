@@ -1,15 +1,15 @@
-.videopoker {
+:root.poker-table {
   --card-base-width: 176px;
   --card-base-height: 240px;
   --card-base-gap: 16px;
 }
 
 .videopoker .hand-cards {
-  justify-content: center;
+  justify-content: safe center;
 }
 
 .hands.videopoker-layout {
-  grid-template-columns: repeat(auto-fit, minmax(520px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 520px), 1fr));
   align-items: stretch;
 }
 

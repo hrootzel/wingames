@@ -17,8 +17,9 @@ function getStackSpacing(stackLength) {
   const m = cardLayout.metrics;
   return calcStackSpacing({
     stackLength,
-    containerTop: tableauEl?.getBoundingClientRect().top ?? 0,
+    containerTop: tableauEl.getBoundingClientRect().top + window.scrollY,
     cardHeight: m.cardHeight,
+    cardWidth: m.cardWidth,
     baseSpacing: m.stackSpacing,
     minSpacing: 8,
     tightenStart: 14,
@@ -314,7 +315,9 @@ function render() {
   tableauEl.innerHTML = '';
   state.tableau.forEach((stack, colIdx) => {
     const spacing = getStackSpacing(stack.length);
-    const col = cardRenderer.createStackElement({ className: 'tableau-col', dataset: { col: colIdx } });
+    const col = cardRenderer.createStackElement({
+      className: 'tableau-col', dataset: { col: colIdx }, length: stack.length, spacing,
+    });
     stack.forEach((card, idx) => {
       const el = buildCardElement(card, colIdx, idx);
       el.style.top = `${idx * spacing}px`;
@@ -660,11 +663,6 @@ function attachEvents() {
       ev.preventDefault();
       undo();
     }
-  });
-
-  window.addEventListener('resize', () => {
-    if (!state) return;
-    render();
   });
 
   // Initialize layout system

@@ -19,8 +19,9 @@ function getStackSpacing(stackLength) {
   const m = cardLayout.metrics;
   return calcStackSpacing({
     stackLength,
-    containerTop: tableauEl?.getBoundingClientRect().top ?? 0,
+    containerTop: tableauEl.getBoundingClientRect().top + window.scrollY,
     cardHeight: m.cardHeight,
+    cardWidth: m.cardWidth,
     baseSpacing: m.stackSpacing,
     minSpacing: 10,
   });
@@ -929,8 +930,9 @@ function renderTableau() {
   tableauEl.innerHTML = '';
   state.tableau.forEach((stack, colIdx) => {
     const spacing = getStackSpacing(stack.length);
-    const col = cardRenderer.createStackElement({ className: 'tableau-col', dataset: { col: colIdx } });
-    col.style.minHeight = '160px';
+    const col = cardRenderer.createStackElement({
+      className: 'tableau-col', dataset: { col: colIdx }, length: stack.length, spacing,
+    });
 
     stack.forEach((card, idx) => {
       const el = buildCardElement(card, 'tableau', idx, colIdx);
@@ -956,11 +958,6 @@ function attachEvents() {
   document.addEventListener('pointermove', handlePointerMove);
   document.addEventListener('pointerup', handlePointerUp);
   document.addEventListener('pointercancel', handlePointerCancel);
-
-  window.addEventListener('resize', () => {
-    if (!state) return;
-    render();
-  });
 
   // Initialize layout system with ResizeObserver
   cardLayout.init({

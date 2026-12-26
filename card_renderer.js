@@ -18,37 +18,50 @@ const DEFAULT_STATE_CLASSES = {
   red: 'red',
 };
 
-// Grid: 3 columns × 7 rows for 1-4,6; 3 columns × 4 rows for 5,7-10
-// Col: 0=left, 1=center, 2=right | Row index = row * 3 + col
+// Pip centers as percentages of the entire card, independent of font metrics.
+const pair = y => [[28, y], [72, y]];
+const four = [...pair(24), ...pair(76)];
+const six = [...four, ...pair(50)];
+const eight = [...four, ...pair(41.333), ...pair(58.667)];
 const PIP_LAYOUTS = {
-  1: [10],                              // center
-  2: [1, 19],                           // top-center, bottom-center
-  3: [1, 10, 19],                       // center column: top, middle, bottom
-  4: [0, 2, 18, 20],                    // corners: rows 0,6 left/right
-  5: [0, 2, 9, 11, 4],                  // compact 4-row: rows 0,3 left/right + center row 1
-  6: [0, 2, 9, 11, 18, 20],             // rows 0, 3, 6 left/right
-  // 7-10 use compact 4-row grid (indices 0-11)
-  7: [0, 2, 6, 8, 9, 11, 4],            // rows 0,2,3 left/right + center row 1 (top)
-  8: [0, 2, 3, 5, 6, 8, 9, 11],         // rows 0,1,2,3 left/right
-  9: [0, 2, 3, 5, 6, 8, 9, 11, 4],      // 8 + center row 1
-  10: [0, 2, 3, 5, 6, 8, 9, 11, 1, 10], // 8 + center rows 0 and 3
+  1: [[50, 50]],
+  2: [[50, 24], [50, 76]],
+  3: [[50, 24], [50, 50], [50, 76]],
+  4: four,
+  5: [...four, [50, 50]],
+  6: six,
+  7: [...six, [50, 37]],
+  8: [...six, [50, 37], [50, 63]],
+  9: [...eight, [50, 50]],
+  10: [...eight, [50, 32.667], [50, 67.333]],
 };
 
-const getPipsModifiers = (value) => {
-  const classes = [];
-  if (value === 1) classes.push('pips-ace');
-  if (value === 4 || value === 6) classes.push('pips-two-col');
-  if (value === 5) classes.push('pips-five');
-  if (value >= 7) classes.push('pips-compact');
-  return classes;
+const SUIT_PATHS = {
+  diamonds: 'M50 1 89 50 50 99 11 50Z',
+  hearts: 'M50 94C41 84 3 55 3 30C3 1 37 -2 50 21C63 -2 97 1 97 30C97 55 59 84 50 94Z',
+  spades: 'M50 2C36 20 4 38 4 58C4 81 32 88 46 67Q45 86 31 97H69Q55 86 54 67C68 88 96 81 96 58C96 38 64 20 50 2Z',
+  clubs: 'M50 3C26 3 20 30 36 44C10 31 -8 60 9 77C20 88 38 84 46 68Q45 86 31 97H69Q55 86 54 68C62 84 80 88 91 77C108 60 90 31 64 44C80 30 74 3 50 3Z',
 };
+
+export function suitIcon(suit, className) {
+  const ns = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(ns, 'svg');
+  svg.setAttribute('viewBox', '0 0 100 100');
+  svg.setAttribute('class', className);
+  svg.setAttribute('aria-hidden', 'true');
+  const path = document.createElementNS(ns, 'path');
+  path.setAttribute('d', SUIT_PATHS[suit]);
+  path.setAttribute('fill', 'currentColor');
+  svg.appendChild(path);
+  return svg;
+}
 
 export const SUITS = ['clubs', 'diamonds', 'hearts', 'spades'];
 export const SUIT_SYMBOLS = {
-  clubs: '\u2663\uFE0F',
-  diamonds: '\u2666\uFE0F',
-  hearts: '\u2665\uFE0F',
-  spades: '\u2660\uFE0F',
+  clubs: '\u2663\uFE0E',
+  diamonds: '\u2666\uFE0E',
+  hearts: '\u2665\uFE0E',
+  spades: '\u2660\uFE0E',
 };
 export const VALUE_LABELS = {
   1: 'A', 2: '2', 3: '3', 4: '4', 5: '5', 6: '6', 7: '7',
@@ -107,7 +120,10 @@ export class CardRenderer {
 
   updateCardElement(el, card, options = {}) {
     if (!el) return this.createCardElement(card, options);
-    const { faceUp, className } = options;
+    const { faceUp, className, dataset, skin, size } = options;
+    Object.assign(el.dataset, dataset);
+    if (skin) el.dataset.skin = skin;
+    if (size) el.dataset.size = size;
 
     // Reset classes
     el.className = this.classes.card;
@@ -145,9 +161,10 @@ export class CardRenderer {
     content.className = this.classes.content;
     while (content.firstChild) content.removeChild(content.firstChild);
 
-    const label = this.formatCardLabel(card);
-    content.appendChild(this._buildCorner(this.classes.cornerTop, label));
-    content.appendChild(this._buildCorner(this.classes.cornerBottom, label));
+    content.setAttribute('aria-label', this.formatCardLabel(card));
+    content.setAttribute('role', 'img');
+    content.appendChild(this._buildCorner(this.classes.cornerTop, card));
+    content.appendChild(this._buildCorner(this.classes.cornerBottom, card));
 
     if (isFace) {
       const face = document.createElement('div');
@@ -157,21 +174,15 @@ export class CardRenderer {
     } else {
       const pips = document.createElement('div');
       pips.className = this.classes.pips;
-      getPipsModifiers(card.value).forEach((cls) => pips.classList.add(cls));
-
-      const layout = this.pipLayout(card.value);
-      const pipSymbol = this.suitSymbols[card.suit];
-      const frag = document.createDocumentFragment();
-      layout.forEach((cell) => {
-        const pip = document.createElement('div');
-        pip.className = this.classes.pip;
-        pip.style.gridRow = String(Math.floor(cell / 3) + 1);
-        pip.style.gridColumn = String((cell % 3) + 1);
-        pip.textContent = pipSymbol;
-        frag.appendChild(pip);
-      });
-      pips.appendChild(frag);
-      content.appendChild(pips);
+      if (card.value === 1) pips.classList.add('pips-ace');
+      for (const [x, y] of this.pipLayout(card.value)) {
+        const pip = suitIcon(card.suit, this.classes.pip);
+        pip.style.left = x + '%';
+        pip.style.top = y + '%';
+        if (y > 50) pip.classList.add('inverted');
+        pips.appendChild(pip);
+      }
+      content.append(pips, suitIcon(card.suit, 'compact-suit'));
     }
 
     if (content.parentElement !== el) el.appendChild(content);
@@ -184,10 +195,10 @@ export class CardRenderer {
     return this.updateCardElement(document.createElement('div'), card, options);
   }
 
-  _buildCorner(className, label) {
+  _buildCorner(className, card) {
     const corner = document.createElement('div');
     corner.className = className;
-    corner.textContent = label;
+    corner.append(this.valueLabels[card.value], suitIcon(card.suit, 'corner-suit'));
     return corner;
   }
 
@@ -195,6 +206,11 @@ export class CardRenderer {
   createStackElement(options = {}) {
     const el = document.createElement('div');
     el.className = 'card-stack';
+    if (options.spacing != null) {
+      // Absolute children cannot expand the column on their own.
+      const offset = Math.max(0, options.length - 1) * options.spacing;
+      el.style.minHeight = `calc(var(--card-height) + ${offset}px)`;
+    }
     if (options.className) el.classList.add(...options.className.split(' ').filter(Boolean));
     if (options.dataset) Object.entries(options.dataset).forEach(([k, v]) => el.dataset[k] = v);
     return el;

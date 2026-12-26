@@ -7,7 +7,7 @@
 }
 
 #completed-aces {
-  min-height: 120px;
+  flex-wrap: nowrap;
 }
 
 #completed-aces .ace-marker {

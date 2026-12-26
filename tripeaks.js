@@ -155,6 +155,7 @@ function playCard(loc) {
 }
 
 function flipStock() {
+  if (!allLocations().length) return;
   if (!state.stock.length) { statusEl.textContent = 'Stock empty.'; return; }
   undoSnapshot = clone(state);
   const card = state.stock.pop();
@@ -163,7 +164,8 @@ function flipStock() {
   state.streak = 0;
   state.moves++;
   render();
-  statusEl.textContent = hasLegalMoves() ? 'Flipped stock.' : 'No moves left.';
+  statusEl.textContent = hasLegalMoves() ? 'Flipped stock.'
+    : state.stock.length ? 'No playable cards. Draw again.' : 'No moves left. Game over.';
 }
 
 function undo() {
@@ -195,6 +197,7 @@ function checkWin() {
 }
 
 function render() {
+  document.getElementById('flip-stock').disabled = !state.stock.length || !allLocations().length;
   renderPeaks();
   renderStock();
   renderWaste();
@@ -321,5 +324,5 @@ document.getElementById('settings-toggle').addEventListener('click', () => setti
 document.getElementById('settings-apply').addEventListener('click', () => settingsModal.classList.add('hidden'));
 optShowHints.addEventListener('change', () => { showHints = optShowHints.checked; render(); });
 
-cardLayout.init({ constraints: [{ columns: 10, element: peaksEl }], observeElements: [peaksEl], onUpdate: () => state && render() });
+cardLayout.init({ constraints: [{ columns: 10, gapless: true, element: peaksEl }], observeElements: [peaksEl], onUpdate: () => state && render() });
 newGame();
