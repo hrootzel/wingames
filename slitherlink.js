@@ -84,11 +84,12 @@ new ResizeObserver(() => updateZoom(viewport.classList.contains('zoomed'))).obse
 function buildSurface() {
   surface.replaceChildren();
   const width = board.size * cell + 36;
+  surface.style.setProperty('--grid-width', width);
   surface.style.setProperty('--full-size', width + 'px');
   updateZoom(false);
   surface.setAttribute('viewBox', '-18 -18 ' + width + ' ' + width);
   numbers = board.cells.map((_, i) => {
-    const node = svg('text', { x: (i % board.size + 0.5) * cell, y: (Math.floor(i / board.size) + 0.5) * cell + 8 });
+    const node = svg('text', { x: (i % board.size + 0.5) * cell, y: (Math.floor(i / board.size) + 0.5) * cell + 7.5 });
     node.textContent = clues[i] === '.' ? '' : clues[i];
     surface.append(node);
     return node;
@@ -109,7 +110,7 @@ function buildSurface() {
   });
   dots = board.vertices.map((_, i) => {
     const [cx, cy] = point(i);
-    const node = svg('circle', { cx, cy, r: 3.7 });
+    const node = svg('circle', { cx, cy, r: 3.2 });
     surface.append(node);
     return node;
   });
@@ -137,6 +138,7 @@ function paint(message = '') {
       ', row ' + (y / cell + 1) + ', column ' + (x / cell + 1) + ', ' + names[marks[i]]);
   });
   numbers.forEach((node, i) => {
+    node.classList.toggle('reason', !!preview?.cells?.includes(i));
     node.classList.toggle('done', $('opt-done').checked && result.satisfied.includes(i));
     node.classList.toggle('conflict', errors && result.badCells.includes(i));
   });
@@ -245,8 +247,8 @@ function load(level, number, reset = false, generated = null) {
   board = grid(Math.sqrt(clues.length));
   solution = custom ? custom.solution : solve(board, clues).solution;
   $('btn-share').hidden = !custom;
-  puzzle.title = custom ? 'Generated · Seed ' + custom.seed : puzzle.selectedOptions[0].textContent;
-  $('current-seed').textContent = custom ? 'Current seed: ' + custom.seed : '';
+  puzzle.title = custom ? 'Generated v' + custom.version + ' · Seed ' + custom.seed : puzzle.selectedOptions[0].textContent;
+  $('current-seed').textContent = custom ? 'Current seed: ' + custom.seed + (custom.version === 1 ? ' (legacy · use Copy link to share)' : '') : '';
   const url = new URL(location.href);
   url.hash = custom ? key : '';
   history.replaceState(null, '', url);

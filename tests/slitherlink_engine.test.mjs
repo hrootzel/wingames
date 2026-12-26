@@ -1,4 +1,5 @@
 ﻿import { generate, SIZES } from '../slitherlink_generator.js';
+import { LEVELS, rate } from '../slitherlink_logic.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { EMPTY, LINE, CROSS, grid, inspect, solve, hint } from '../slitherlink_engine.js';
@@ -77,19 +78,22 @@ for (const [level, puzzles] of Object.entries(packs)) {
   });
 }
 
-test('all 24 generated combinations are unique and match the requested search grade', () => {
+test('all 24 generated combinations are unique and match the requested technique grade', () => {
   assert.deepEqual(SIZES, [5, 7, 9, 10, 12, 15]);
   for (const size of SIZES) {
     const board = grid(size);
-    for (const [level, min, max] of [
-      ['easy', 1, 1], ['medium', 3, 15], ['hard', 17, 65], ['extreme', 67, 500],
-    ]) {
+    for (const level of LEVELS) {
       const { clues, solution } = generate(size, level, 4201);
       assert.equal(clues.length, size * size);
       const result = solve(board, clues);
       assert.equal(result.solutions, 1);
       assert.equal(result.exhausted, false);
-      assert.ok(result.nodes >= min && result.nodes <= max);
+      const grade = rate(board, clues);
+      assert.equal(grade.level, level);
+      assert.equal(rate(board, [...clues].reverse().join(''), 4, 500).level, level);
+      assert.deepEqual(grade.solution, solution);
+      assert.ok(clues.replaceAll('.', '').length <= Math.ceil(size * size * 0.62));
+      if (size === 10) assert.ok(clues.replaceAll('.', '').length <= 54);
       assert.deepEqual(result.solution, solution);
       assert.ok(inspect(board, clues, solution).solved);
     }

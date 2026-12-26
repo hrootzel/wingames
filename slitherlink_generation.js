@@ -10,14 +10,14 @@ const randomSeed = () => 1 + Math.floor(Math.random() * 0xffffffff);
 
 // Versioned links reproduce the puzzle, never the player's marks.
 export function codeOf(puzzle) {
-  return 'sl1-' + puzzle.level + '-' + puzzle.size + '-' + puzzle.seed;
+  return 'sl' + (puzzle.version ?? 2) + '-' + puzzle.level + '-' + puzzle.size + '-' + puzzle.seed;
 }
 
 export function parseCode(code) {
   if (typeof code !== 'string') return null;
-  const match = /^sl1-(easy|medium|hard|extreme)-([1-9]\d?)-([1-9]\d{0,9})$/.exec(code);
-  if (!match || !SIZES.includes(+match[2]) || +match[3] > 0xffffffff) return null;
-  return { level: match[1], size: +match[2], seed: +match[3] };
+  const match = /^sl([12])-(easy|medium|hard|extreme)-([1-9]\d?)-([1-9]\d{0,9})$/.exec(code);
+  if (!match || !SIZES.includes(+match[3]) || +match[4] > 0xffffffff) return null;
+  return { version: +match[1], level: match[2], size: +match[3], seed: +match[4] };
 }
 
 // One worker at a time. A completed background request holds at most one
@@ -68,16 +68,16 @@ export function setupGeneration({ pause, resume, load }) {
       job.onerror = () => {
         if (worker === job) failed('Unable to run the generator. Check the local server and try again.');
       };
-      timeout = setTimeout(() => failed('Generation timed out. Try a new seed.'), 8000);
+      timeout = setTimeout(() => failed('Generation timed out. Try a new seed.'), params.size >= 12 ? 20000 : 8000);
       job.postMessage(params);
     } catch {
       failed('This browser could not start the puzzle worker.');
     }
   }
 
-  function generate() {
+  function generate(version = 2) {
     const text = seed.value.trim();
-    const params = { size: +size.value, level: level.value, seed: text ? Number(text) : randomSeed() };
+    const params = { version, size: +size.value, level: level.value, seed: text ? Number(text) : randomSeed() };
     if (text && (!/^\d+$/.test(text) || params.seed < 1 || params.seed > 0xffffffff)) {
       status.textContent = 'Enter a seed between 1 and 4294967295.';
       seed.focus();
@@ -102,7 +102,7 @@ export function setupGeneration({ pause, resume, load }) {
     seed.value = params.seed ?? '';
     status.textContent = '';
     dialog.showModal();
-    if (immediate) generate();
+    if (immediate) generate(params.version);
   }
 
   function prepare(params) {

@@ -1,6 +1,7 @@
 ﻿/* Use Hashi's board, panels and theme tokens for this grid puzzle. */
 .slitherlink {
   --loop: #59d5ff;
+  --hb-surface-grid: rgba(148, 163, 184, .14);
   --good: #71e5b5;
   --error: #ff8989;
   --mark: #a4afc5;
@@ -8,6 +9,7 @@
 }
 .slitherlink[data-theme="light"] {
   --loop: #075fc6;
+  --hb-surface-grid: rgba(15, 23, 42, .14);
   --good: #08744b;
   --error: #b81d39;
   --mark: #59647a;
@@ -50,10 +52,19 @@
 }
 #surface text {
   fill: var(--hb-page-text);
-  font: 600 23px 'Trebuchet MS', sans-serif;
+  font: 600 20px 'Trebuchet MS', sans-serif;
   pointer-events: none;
   text-anchor: middle;
 }
+/* Keep digits legible when a large board is fitted onto a small screen. */
+#viewport { container-type: inline-size; }
+#viewport:not(.zoomed) #surface text {
+  font-size: clamp(20px, calc(11 * var(--grid-width) * 1px / 360), 24px);
+}
+@container (width >= 420px) {
+  #viewport:not(.zoomed) #surface text { font-size: 20px; }
+}
+#surface text.reason { fill: var(--hint); }
 #surface .done { fill: var(--good); }
 #surface .conflict { fill: var(--error); }
 #surface circle { fill: var(--hb-bridge); pointer-events: none; }
@@ -66,7 +77,7 @@
 .grid .edge line { stroke: var(--hb-surface-grid); stroke-dasharray: 3 5; }
 .edge .x { display: none; fill: none; stroke: var(--mark); stroke-width: 3; }
 .edge.cross .x { display: block; }
-.edge.line line { stroke: var(--loop); stroke-width: 5; stroke-dasharray: none; }
+.edge.line line { stroke: var(--loop); stroke-width: 4.3; stroke-dasharray: none; }
 .edge.error line, .edge.error .x { stroke: var(--error); }
 .edge.hint .hit, .edge:focus-visible .hit { fill: var(--hint); fill-opacity: .28; }
 .edge.hint .hit { stroke: var(--hint); stroke-width: 1.5; }
