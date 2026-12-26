@@ -125,7 +125,7 @@ test('generate, share a seed without marks, resume, reset and return to the pack
   await page.locator('#gen-start').tap();
   await expect(page.locator('#generator')).toBeHidden();
   await expect(page.locator('.edge')).toHaveCount(480);
-  await expect(page.locator('#puzzle-select')).toHaveValue('sl1-medium-15-12345');
+  await expect(page.locator('#puzzle-select')).toHaveValue('sl2-medium-15-12345');
   const clues = await page.locator('#surface text').allTextContents();
   await page.locator('#btn-zoom').tap();
   await expect(page.locator('#viewport')).toHaveClass(/zoomed/);
@@ -135,7 +135,7 @@ test('generate, share a seed without marks, resume, reset and return to the pack
   await page.reload();
   await expect(page.locator('#lines')).toHaveText('1');
   await expect(page.locator('#btn-share')).toBeVisible();
-  expect(page.url()).toContain('#sl1-medium-15-12345');
+  expect(page.url()).toContain('#sl2-medium-15-12345');
   const friend = await browser.newPage();
   try {
     await friend.goto(page.url());
@@ -147,14 +147,14 @@ test('generate, share a seed without marks, resume, reset and return to the pack
   }
   await page.selectOption('#puzzle-select', '1');
   await expect(page.locator('.edge')).toHaveCount(112);
-  await page.selectOption('#puzzle-select', 'sl1-medium-15-12345');
+  await page.selectOption('#puzzle-select', 'sl2-medium-15-12345');
   await expect(page.locator('#lines')).toHaveText('1');
   await page.locator('#btn-reset').tap();
   await expect(page.locator('#lines')).toHaveText('0');
   expect(await page.locator('#surface text').allTextContents()).toEqual(clues);
   await page.locator('#btn-new').tap();
-  await expect(page.locator('#puzzle-select')).not.toHaveValue('sl1-medium-15-12345');
-  await expect(page.locator('#puzzle-select')).toHaveValue(/^sl1-medium-15-/);
+  await expect(page.locator('#puzzle-select')).not.toHaveValue('sl2-medium-15-12345');
+  await expect(page.locator('#puzzle-select')).toHaveValue(/^sl2-medium-15-/);
   await expect(page.locator('.edge')).toHaveCount(480);
 });
 
@@ -175,6 +175,6 @@ test('invalid seeds and cancelling a running worker leave the current puzzle int
   await page.locator('#btn-generate').tap();
   await page.selectOption('#gen-level', 'extreme');
   await page.locator('#gen-start').tap();
-  await expect(page.locator('#puzzle-select')).toHaveValue(/^sl1-extreme-5-/);
+  await expect(page.locator('#puzzle-select')).toHaveValue(/^sl2-extreme-5-/);
   await expect(page.locator('.edge')).toHaveCount(60);
 });
