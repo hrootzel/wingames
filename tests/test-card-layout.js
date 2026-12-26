@@ -2,6 +2,8 @@ import { test, expect } from '@playwright/test';
 
 const games = {
   solitaire: ['#tableau .card', 28, 7],
+  yukon: ['#tableau .card', 52, 7],
+  russian: ['#tableau .card', 52, 7],
   spider: ['#tableau .card', 54, 10],
   freecell: ['#tableau .card', 52, 8],
   golf: ['#tableau .card', 35, 7],
@@ -383,3 +385,102 @@ test('Golf keeps the current hole on dismissal and applies changed rules togethe
   await expect(page.locator('#waste .card')).toHaveCount(0);
   await expect(page.locator('#hole-row')).toBeVisible();
 });
+
+// The first face-up group in column two starts with 3 clubs. Put 4 diamonds,
+// 4 clubs and 4 spades on columns three through five to distinguish the rules.
+for (const game of ['yukon', 'russian']) {
+  test(game + ' deals 52, moves unordered groups, flips and undoes', async ({ page }) => {
+    await page.addInitScript(() => {
+      const swaps = { 35: 16, 39: 3, 43: 42 };
+      let end = 51;
+      Math.random = () => {
+        const i = end--;
+        return i > 0 ? ((swaps[i] ?? i) + 0.5) / (i + 1) : 0.5;
+      };
+    });
+    await page.goto('/index.html');
+    await page.locator('a[href="' + game + '.html"]').tap();
+    const columns = page.locator('.tableau-col');
+    const cards = i => columns.nth(i).locator('.card');
+    await expect(page.locator('#stock, #waste')).toHaveCount(0);
+    expect(await columns.evaluateAll(cols => cols.map(col => [
+      col.children.length, col.querySelectorAll('.face-down').length,
+    ]))).toEqual([[1, 0], [6, 1], [7, 2], [8, 3], [9, 4], [10, 5], [11, 6]]);
+    const lead = cards(1).nth(1);
+    const corner = { x: 8, y: 6 };
+    const target = game === 'yukon' ? 2 : 3;
+    const labels = () => cards(1).locator('.card-content').evaluateAll(nodes => nodes.map(n => n.ariaLabel));
+    const original = await labels();
+    for (const invalid of [4, target === 2 ? 3 : 2]) {
+      await lead.tap({ position: corner });
+      await cards(invalid).last().tap();
+      await expect(cards(1)).toHaveCount(6);
+    }
+    await lead.tap({ position: corner });
+    await expect(page.locator('#status')).toContainText('5 cards selected');
+    await cards(target).last().tap();
+    await expect(cards(1)).toHaveCount(1);
+    await expect(cards(1).first()).not.toHaveClass(/face-down/);
+    expect(await cards(target).locator('.card-content').evaluateAll(nodes =>
+      nodes.slice(-5).map(n => n.ariaLabel))).toEqual(original);
+    await page.locator('#undo').tap();
+    await expect(cards(1).first()).toHaveClass(/face-down/);
+    expect(await labels()).toEqual(original);
+    await lead.dragTo(cards(target).last(), { sourcePosition: corner });
+    await expect(cards(1)).toHaveCount(1);
+  });
+
+  test(game + ' reserves empty columns for kings and their groups', async ({ page }) => {
+    await dealRanks(page, []);
+    await page.goto('/' + game + '.html');
+    const first = page.locator('.tableau-col').first();
+    await first.locator('.card').tap();
+    await page.locator('.foundation').first().tap();
+    await expect(page.locator('#home-count')).toHaveText('1');
+    await page.locator('.tableau-col').nth(1).locator('.card').last().tap();
+    await first.tap();
+    await expect(first.locator('.card')).toHaveCount(0);
+    // The king of hearts has the ace of spades below it.
+    await page.locator('.tableau-col').nth(3).locator('.card').nth(6).tap({ position: { x: 8, y: 6 } });
+    await first.tap();
+    await expect(first.locator('.corner.top')).toHaveText(['K', 'A']);
+    await page.locator('#new-game').tap();
+    await expect(page.locator('#tableau .card')).toHaveCount(52);
+    await expect(page.locator('#home-count')).toHaveText('0');
+  });
+}
+
+for (const game of ['yukon', 'russian']) {
+  test(game + ' completes all four suits and resets after a win', async ({ page }) => {
+    await page.addInitScript(() => {
+      // Stack each column so removing cards from left to right yields A-K in suit order.
+      const target = [];
+      let id = 0;
+      let extras = 28;
+      for (let col = 0; col < 7; col++) {
+        if (col) {
+          for (let i = 3; i >= 0; i--) target[extras + i] = id++;
+          extras += 4;
+        }
+        for (let i = col; i >= 0; i--) target[col * (col + 1) / 2 + i] = id++;
+      }
+      const deck = Array.from({ length: 52 }, (_, i) => i);
+      Math.random = () => {
+        if (deck.length <= 1) return 0.5;
+        const index = deck.indexOf(target[deck.length - 1]);
+        const draw = (index + 0.5) / deck.length;
+        deck[index] = deck[deck.length - 1];
+        deck.pop();
+        return draw;
+      };
+    });
+    await page.goto('/' + game + '.html');
+    await page.locator('#auto-move').tap();
+    await expect(page.locator('#status')).toContainText('You win');
+    await expect(page.locator('#home-count')).toHaveText('52');
+    await expect(page.locator('.foundation .corner.top')).toHaveText(['K', 'K', 'K', 'K']);
+    await page.locator('#new-game').tap();
+    await expect(page.locator('.win-overlay')).toHaveCount(0);
+    await expect(page.locator('#tableau .card')).toHaveCount(52);
+  });
+}

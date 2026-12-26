@@ -6,11 +6,17 @@ Local, dependency-free implementations of card, puzzle, and arcade games using J
 - **Klondike**: Draw 1/3 toggle, standard/Vegas/none scoring, undo, auto-move to foundations.
 - **FreeCell**: Microsoft-style numbered deals, free cells, foundations, supermove drags.
 - **Spider**: 1/2/4-suit difficulty, 10 columns, suited descending moves, deal one card per column, auto-removal of completed K→A runs.
+- **Yukon**: Move any face-up group, even out of order, onto the next rank in the opposite color.
+- **Russian Solitaire**: The Yukon deal with same-suit descending builds.
 - **Golf**: Clear tableau by playing cards ±1 from waste, configurable rules, 1 or 9 holes.
 - **TriPeaks**: Clear three overlapping pyramids by playing cards ±1 from waste.
 - **Pyramid**: Remove pairs that sum to 13, Kings remove alone.
 - **Video Poker**: 9-6 Jacks or Better, hold/draw, pay table highlighting (fixed bet 5).
 - **Blackjack, M.D.**: Configurable deck count/rules (surrender, DAS, double restrictions, soft-17), split/double/surrender buttons, and a built-in basic-strategy hint.
+
+## Board Games
+- **Backgammon**: Play against the computer or a local opponent, with legal moves, hints, undo, a doubling cube and running scores.
+- **Dominoes**: Traditional draw and Matador, with computer or pass-and-play opponents, hints and matches to 100.
 
 ## Puzzle Games
 - **Bombflagger**: Minesweeper-style presets, custom boards, and emoji flags.

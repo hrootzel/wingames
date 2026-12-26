@@ -1,0 +1,97 @@
+﻿<!doctype html>
+<html lang="en" class="card-game">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>Dominoes</title>
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="dominoes.css">
+</head>
+<body>
+  <main id="app">
+    <header class="app-header">
+      <h1>Dominoes</h1>
+      <div class="tools">
+        <button id="new-game" class="tool">New Game</button>
+        <button id="options" class="icon-button" aria-label="Settings" title="Settings" aria-haspopup="dialog" aria-controls="options-modal">&#9881;</button>
+      </div>
+    </header>
+    <div class="modes" role="group" aria-label="Play style">
+      <button id="traditional" aria-pressed="true">Traditional</button>
+      <button id="matador" aria-pressed="false">Matador</button>
+    </div>
+    <section class="scoreboard" aria-label="Match scores">
+      <div class="player"><strong></strong><span></span><b></b></div>
+      <div class="round"><strong id="round"></strong><span>First to 100</span></div>
+      <div class="player"><strong></strong><span></span><b></b></div>
+    </section>
+    <div class="frame">
+      <div id="board" role="region" aria-label="Domino chain">
+        <div id="train"></div>
+        <div id="empty">
+          <div class="emblem" aria-hidden="true"></div>
+          <strong id="opening"></strong>
+          <span id="rule"></span>
+        </div>
+      </div>
+      <div id="view-controls" role="group" aria-label="Board navigation" hidden>
+        <button id="show-a" aria-label="Show end A" title="Show end A">← A</button>
+        <button id="zoom-out" aria-label="Zoom out" title="Zoom out">−</button>
+        <button id="fit" title="Fit whole chain">Fit</button>
+        <button id="zoom-in" aria-label="Zoom in" title="Zoom in">+</button>
+        <button id="show-b" aria-label="Show end B" title="Show end B">B →</button>
+      </div>
+    </div>
+    <section id="play" aria-label="Turn controls">
+      <div id="status" role="status"></div>
+      <div id="choices"></div>
+      <div class="rack-top">
+        <strong id="hand-title"></strong>
+        <div class="tools">
+          <button id="hint">Hint</button>
+          <button id="draw">Draw</button>
+        </div>
+      </div>
+      <div id="hand"></div>
+    </section>
+    <details>
+      <summary>How to play</summary>
+      <p>Each player starts with seven tiles. Empty your hand first. Pick a tile, then choose end A or B. If you can play only one way, the matching end is highlighted. Tap Hint for a suggested play.</p>
+      <p>Drag the mat to pan. Pinch with two fingers or use the mouse wheel to zoom. Fit shows the whole chain. The A and B arrows jump to the corresponding end.</p>
+      <p><b>Traditional</b> · Match equal numbers, including blanks. Doubles lie across the line. Only the two marked ends are open.</p>
+      <p><b>Matador</b> · Touching numbers must add to seven. The gold tiles 0–0, 1–6, 2–5 and 3–4 can touch anything, including a blank. Choose which number faces out. The next player must make seven with that number or play another gold tile.</p>
+      <p>You may draw instead of playing. When blocked, keep drawing until you can play or only two tiles remain in the boneyard. Those two stay out of play. Pass only when you can neither draw nor play.</p>
+      <p>Two passes end a blocked round. The lower hand scores the difference in remaining pips. Ties score zero. Players alternate opening the rounds. First to 100 wins the match.</p>
+    </details>
+  </main>
+  <dialog id="options-modal" class="card-settings ms-modal-card" aria-labelledby="options-title">
+    <header class="ms-modal-header"><h2 id="options-title">Settings</h2></header>
+    <div class="ms-modal-body">
+      <label>Play style
+        <select id="mode" data-redeal>
+          <option value="traditional">Traditional</option>
+          <option value="matador">Matador</option>
+        </select>
+      </label>
+      <label>Opponent
+        <select id="opponent" data-redeal>
+          <option value="cpu">Computer</option>
+          <option value="local">Pass and play</option>
+        </select>
+      </label>
+      <label class="checkbox"><input id="guides" type="checkbox" checked> Highlight playable tiles</label>
+    </div>
+    <div class="ms-modal-actions"><button id="options-close">Close</button></div>
+  </dialog>
+  <dialog id="restart" class="card-settings ms-modal-card" aria-labelledby="restart-title">
+    <header class="ms-modal-header"><h2 id="restart-title">Start a new match?</h2></header>
+    <p id="warning"></p>
+    <form method="dialog" class="ms-modal-actions">
+      <button class="secondary" value="cancel">Keep playing</button>
+      <button value="start">Start New Match</button>
+    </form>
+  </dialog>
+  <script type="module" src="dominoes.js"></script>
+</body>
+</html>

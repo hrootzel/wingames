@@ -1,0 +1,214 @@
+﻿body {
+  min-height: 100dvh;
+  background: radial-gradient(ellipse at 50% 32%, #185844, #082d27 72%, #051f1c);
+  color: #fff5df;
+}
+.card-game #app {
+  width: min(100%, 1060px, max(720px, 145dvh - 380px));
+  margin: auto;
+  padding: 14px;
+  background: none;
+  border: none;
+  box-shadow: none;
+}
+.app-header, .tools, .player, .actions, .lane, #dice {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.app-header { justify-content: space-between; }
+h1 { font: bold clamp(22px, 4vw, 36px) Georgia, serif; }
+button { color: #fff5df; background: #235949; border: 1px solid #ffffff25; }
+button:disabled { background: #ffffff09; color: #b7cdc4; opacity: .55; }
+button:focus-visible { outline: 3px solid #ffc857; outline-offset: 1px; }
+.tool, #options { background: #08292280; }
+#table { min-width: 0; container-type: inline-size; }
+.player {
+  padding: 7px 5px;
+  font-size: 15px;
+  color: #c5d9ce;
+  border-radius: 8px;
+}
+.player.active { color: #fff2cd; background: linear-gradient(90deg, #ffdd8620, transparent); }
+.player.active strong { color: #ffd580; }
+.player .score { margin-left: auto; font-weight: bold; }
+.role { font-size: .85em; opacity: .85; }
+.pips-left { min-width: 66px; text-align: right; font-variant-numeric: tabular-nums; }
+.off { padding: 6px 10px; min-width: 74px; }
+.player .off:disabled { background: #09282270; opacity: 1; color: inherit; }
+#board {
+  --rim: clamp(5px, 1.3cqw, 14px);
+  position: relative;
+  display: grid;
+  grid-template-rows: 1fr clamp(45px, 7cqw, 68px) 1fr;
+  height: max(300px, 64cqw);
+  border: var(--rim) solid #814224;
+  border-color: #ad6639 #69351d #542412 #8d4726;
+  border-radius: var(--rim);
+  background: radial-gradient(ellipse, #17675c, #0a4c46 80%);
+  box-shadow: inset 0 0 0 2px #d49a57, inset 0 0 20px #001516ab, 0 8px 20px #02161299;
+  isolation: isolate;
+}
+.rail, .bar { display: grid; grid-template-columns: repeat(13, minmax(0,1fr)); }
+.upper { grid-row: 1; }
+.lower { grid-row: 3; }
+.rail { grid-column: 1; padding: 0 3px; }
+.rail > :nth-child(7) { grid-column: 8; }
+.bar {
+  position: absolute;
+  inset: 0 3px;
+  grid-template-rows: 1fr 1fr;
+  pointer-events: none;
+}
+.bar::before {
+  content: '';
+  position: absolute;
+  inset: 0 46.15385%;
+  background: linear-gradient(90deg, #402011, #965128 10%, #673319 46%, #864623 90%, #38190c);
+  box-shadow: 0 0 8px #021713aa;
+}
+.bar button { grid-column: 7; pointer-events: auto; }
+.place, .die {
+  position: relative;
+  padding: 0;
+  border: none;
+  background: none;
+  box-shadow: none;
+  cursor: default;
+  color: #ffedc9;
+  touch-action: manipulation;
+}
+.place:hover, .die:hover { transform: none; box-shadow: none; }
+.place { border-radius: 2px; }
+.place[data-live] { cursor: pointer; touch-action: none; }
+.place:focus-visible { outline-offset: -2px; }
+.rail .place::before {
+  content: '';
+  position: absolute;
+  inset: clamp(16px, 2.2cqw, 22px) 2% 0;
+  clip-path: polygon(0 0, 100% 0, 50% 100%);
+  background: linear-gradient(100deg, #ffe1a5, #d8ab76);
+}
+.rail .place:nth-child(even)::before { background: linear-gradient(100deg, #d36642, #9b3829); }
+.rail.lower .place::before { transform: rotate(180deg); inset: 0 2% clamp(16px, 2.2cqw, 22px); }
+.rail.lower .place:nth-child(even)::before { background: linear-gradient(100deg, #ffe1a5, #d8ab76); }
+.rail.lower .place:nth-child(odd)::before { background: linear-gradient(100deg, #d36642, #9b3829); }
+.number {
+  position: absolute;
+  inset: 1px 0 auto;
+  font: bold clamp(11px, 1.65cqw, 16px)/1.25 Arial, sans-serif;
+}
+.bottom .number { top: auto; bottom: 1px; }
+.stack {
+  position: absolute;
+  inset: clamp(17px, 2.4cqw, 25px) 0 2px;
+  container-type: size;
+  pointer-events: none;
+}
+.bottom .stack { inset: 2px 0 clamp(17px, 2.4cqw, 25px); }
+.disc {
+  flex: none;
+  display: grid;
+  place-items: center;
+  color: #493421;
+  width: 25px;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(circle at 40% 30%, #fffef0, #f2dfba 62%, #be9766 77%);
+  box-shadow: inset 0 1px 1px #fff9, inset 0 -2px 2px #44250770, 0 2px 3px #110e0ab0;
+  position: relative;
+}
+.red .disc, .disc.red {
+  background: radial-gradient(circle at 40% 30%, #ee7662, #ab241e 62%, #681411 77%);
+  color: #ffefdc;
+}
+.disc::before { content: ''; position: absolute; inset: 14%; border-radius: 50%; border: 1px solid #4c1b1244; box-shadow: inset 0 1px 2px #28120355, 0 1px 1px #fff4; }
+/* Keep five discs inside the point, even beside the dice in landscape. */
+.stack .disc {
+  --diameter: min(89cqw, 28cqh);
+  --offset: calc(var(--i) * min(var(--diameter), (100cqh - var(--diameter)) / 4));
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  top: var(--offset);
+  width: var(--diameter);
+  font-size: max(12px, calc(var(--diameter) * .45));
+}
+.bottom .disc { top: auto; bottom: var(--offset); }
+.disc b { z-index: 1; }
+.playable .number { color: #ffe17e; text-decoration: underline; }
+.playable .disc:last-child { outline: 2px solid #fbd079; outline-offset: -1px; }
+.selected .disc:last-child { outline: 3px solid #87fff5; z-index: 1; }
+.place.target { background: #6effc239; box-shadow: inset 0 0 0 2px #76ffcc; }
+.target .number, .off.target { background: #7dffd4; color: #04382c; }
+.lane { grid-area: 2 / 1; z-index: 1; justify-content: space-between; padding: 0 3%; font-weight: bold; }
+#cube, #direction { width: 25%; font-size: clamp(11px, 2cqw, 16px); }
+#direction { text-align: right; }
+#cube { color: #ffe098; }
+#dice { gap: clamp(4px, 1cqw, 10px); }
+.card-game .die {
+  width: clamp(30px, 5cqw, 50px);
+  aspect-ratio: 1;
+  border-radius: 18%;
+  display: grid;
+  grid-template: repeat(3,1fr) / repeat(3,1fr);
+  background: #fcf0d4;
+  color: #392418;
+  box-shadow: inset 0 -3px 2px #43200042, 0 2px 4px #001d18;
+  padding: clamp(4px, .72cqw, 7px);
+}
+.die.red { background: #bd3427; color: #fff6e5; }
+.die.used { opacity: .45; }
+.die.available { cursor: pointer; }
+.die.preferred { outline: 2px solid #ffd266; outline-offset: 2px; }
+.die i { width: 82%; aspect-ratio: 1; place-self: center; border-radius: 50%; background: currentColor; }
+.command, details { background: #001c1966; padding: 12px; border-radius: 10px; }
+#status { text-align: center; line-height: 1.35; margin-bottom: 10px; }
+.actions { justify-content: center; flex-wrap: wrap; gap: 6px; }
+#action { background: #ffce72; color: #382009; min-width: 125px; }
+#action:disabled { opacity: .65; }
+details { margin: 10px 0; color: #c5d9ce; line-height: 1.45; font-size: 14px; }
+summary { cursor: pointer; color: #ffe6ae; font-weight: bold; }
+@media(max-width: 600px) {
+  .card-game #app { padding: 6px; }
+  .tools, .player { gap: 5px; }
+  .player, #status { font-size: 13px; }
+  .player .disc { width: 19px; }
+  .player .off { min-width: 56px; padding: 7px 4px; }
+  .pips-left { min-width: 50px; }
+  .command { padding: 10px 4px; }
+  .actions { gap: 4px; }
+  .actions button { padding: 10px 7px; }
+  #action { min-width: 0; }
+}
+@media(max-height: 540px) and (min-width: 640px) {
+  .card-game #app { width: 100%; display: grid; grid-template-columns: minmax(0, 1fr) 206px; gap: 8px; padding: 4px; }
+  #table { grid-area: 1 / 1 / 4 / 2; }
+  .app-header { flex-wrap: wrap; }
+  .command { align-self: start; }
+  .card-game .actions button { width: 46%; min-width: 0; }
+  .card-game #action { width: 100%; }
+  #board { height: max(270px, 100dvh - 100px); }
+}
+
+.card-game .place { padding: 0; }
+.bar .stack { bottom: 26px; }
+.bar .bottom .stack { top: 26px; bottom: clamp(17px, 2.4cqw, 25px); }
+.floating {
+  position: fixed;
+  width: clamp(30px, 6vw, 60px);
+  transform: translate(-50%, -50%);
+  z-index: 50;
+  pointer-events: none;
+}
+
+.recent .disc:last-child { box-shadow: inset 0 1px 2px #fff9, 0 0 0 2px #fff7ce, 0 0 12px #ffbc52; }
+.place.target.suggested { background: #ffc85750; box-shadow: inset 0 0 0 2px #ffd477; }
+.suggested .number { background: #ffd477; }
+@media (prefers-reduced-motion: no-preference) {
+  .recent .disc:last-child { animation: land 270ms ease-out; }
+  @keyframes land {
+    from { scale: 1.16; }
+    to { scale: 1; }
+  }
+}

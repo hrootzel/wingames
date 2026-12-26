@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en" class="card-game">
+<head>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta charset="UTF-8">
+  <meta name="color-scheme" content="dark">
+  <title>Russian Solitaire</title>
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="solitaire.css">
+</head>
+<body data-solitaire="russian">
+  <div id="app">
+    <header class="app-header compact-header">
+      <div>
+        <h1>Russian Solitaire</h1>
+        <p class="subtitle">No stock. All 52 cards start on the table.</p>
+      </div>
+      <div class="quick-stats">
+        <div>Home: <span id="home-count">0</span>/52</div>
+        <div>Time: <span id="time">0:00</span></div>
+      </div>
+      <button id="options" class="icon-button" aria-label="Settings" title="Settings" aria-haspopup="dialog" aria-controls="options-modal">&#9881;</button>
+    </header>
+
+    <div class="hud">
+      <div class="status-row">
+        <span id="status">Ready</span>
+      </div>
+    </div>
+
+    <div class="board">
+      <div class="top-row">
+        <div class="pile-wrap foundations-wrap">
+          <div class="label">Foundations (Ace to King)</div>
+          <div class="foundation-row">
+            <div class="pile foundation" data-index="0"></div>
+            <div class="pile foundation" data-index="1"></div>
+            <div class="pile foundation" data-index="2"></div>
+            <div class="pile foundation" data-index="3"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="tableau-wrap">
+        <div class="label">Tableau</div>
+        <div id="tableau" class="tableau"></div>
+      </div>
+    </div>
+
+    <div class="control-group bottom-controls">
+      <button id="new-game">New Game</button>
+      <button id="auto-move">Auto move</button>
+      <button id="undo" disabled>Undo</button>
+    </div>
+
+    <p class="tips">
+      Tap or drag any face-up card to move it and everything below it, even when the cards are out of order.
+      Place it on a card one rank higher and match suits. Only Kings or groups starting with a King can fill empty columns.
+      Double-click an exposed card to send it to a foundation. Build all four suits from Ace to King to win.
+    </p>
+  </div>
+
+  <dialog id="options-modal" class="card-settings ms-modal-card" aria-labelledby="options-title">
+    <header class="ms-modal-header">
+      <h2 id="options-title">Settings</h2>
+    </header>
+    <div class="ms-modal-body"></div>
+    <div class="ms-modal-actions">
+      <button id="options-close">Close</button>
+    </div>
+  </dialog>
+
+  <script type="module" src="solitaire.js"></script>
+</body>
+</html>
