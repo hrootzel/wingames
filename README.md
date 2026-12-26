@@ -16,6 +16,7 @@ Local, dependency-free implementations of card, puzzle, and arcade games using J
 
 ## Board Games
 - **Backgammon**: Play against the computer or a local opponent, with legal moves, hints, undo, a doubling cube and running scores.
+- **Dominoes**: Traditional draw and Matador, with computer or pass-and-play opponents, hints and matches to 100.
 
 ## Puzzle Games
 - **Bombflagger**: Minesweeper-style presets, custom boards, and emoji flags.
