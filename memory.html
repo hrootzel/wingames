@@ -1,6 +1,7 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" class="card-game">
 <head>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta charset="UTF-8">
   <meta name="color-scheme" content="dark">
   <title>Memory</title>
@@ -19,6 +20,7 @@
         <div>Pairs: <span id="pairs">0</span> / <span id="total-pairs">8</span></div>
         <div>Time: <span id="time">0:00</span></div>
       </div>
+      <button id="options" class="icon-button" aria-label="Settings" title="Settings" aria-haspopup="dialog" aria-controls="options-modal">&#9881;</button>
     </header>
 
     <div class="hud">
@@ -33,9 +35,21 @@
 
     <div class="control-group bottom-controls">
       <button id="new-game">New Game</button>
+    </div>
+
+    <p class="tips">
+      Click two cards to flip them. If they match, they stay face up. Match all pairs to win!
+    </p>
+  </div>
+
+  <dialog id="options-modal" class="card-settings ms-modal-card" aria-labelledby="options-title">
+    <header class="ms-modal-header">
+      <h2 id="options-title">Settings</h2>
+    </header>
+    <div class="ms-modal-body">
       <label>
-        Grid:
-        <select id="grid-size">
+        Grid
+        <select id="grid-size" data-redeal>
           <option value="12">3×4 (Easy)</option>
           <option value="16" selected>4×4 (Medium)</option>
           <option value="20">4×5 (Hard)</option>
@@ -43,18 +57,17 @@
         </select>
       </label>
       <label>
-        Layout:
+        Layout
         <select id="orientation">
           <option value="horizontal" selected>Horizontal</option>
           <option value="vertical">Vertical</option>
         </select>
       </label>
     </div>
-
-    <p class="tips">
-      Click two cards to flip them. If they match, they stay face up. Match all pairs to win!
-    </p>
-  </div>
+    <div class="ms-modal-actions">
+      <button id="options-close">Close</button>
+    </div>
+  </dialog>
 
   <script type="module" src="memory.js"></script>
 </body>

@@ -1,13 +1,14 @@
 ﻿// Spider Solitaire in plain JS, reusing the card rendering styles from solitaire.
 // Click or drag suited descending runs; deal adds one card to each column.
 
+import { bindCardSettings } from './card_settings.js';
 import { SfxEngine } from './sfx_engine.js';
 import { BANK_SPIDER } from './card_sfx_banks.js';
-import { CardRenderer, SUITS } from './card_renderer.js';
+import { createGameCardRenderer, SUITS } from './card_renderer.js';
 import { CardLayout, calcStackSpacing, createDragPreviewCache, hideDragPreview } from './card_layout.js';
 
 const sfx = new SfxEngine({ master: 0.6 });
-const cardRenderer = new CardRenderer();
+const cardRenderer = createGameCardRenderer(render);
 let audioUnlocked = false;
 
 const tableauEl = document.getElementById('tableau');
@@ -17,8 +18,9 @@ function getStackSpacing(stackLength) {
   const m = cardLayout.metrics;
   return calcStackSpacing({
     stackLength,
-    containerTop: tableauEl?.getBoundingClientRect().top ?? 0,
+    containerTop: tableauEl.getBoundingClientRect().top + window.scrollY,
     cardHeight: m.cardHeight,
+    cardWidth: m.cardWidth,
     baseSpacing: m.stackSpacing,
     minSpacing: 8,
     tightenStart: 14,
@@ -314,7 +316,9 @@ function render() {
   tableauEl.innerHTML = '';
   state.tableau.forEach((stack, colIdx) => {
     const spacing = getStackSpacing(stack.length);
-    const col = cardRenderer.createStackElement({ className: 'tableau-col', dataset: { col: colIdx } });
+    const col = cardRenderer.createStackElement({
+      className: 'tableau-col', dataset: { col: colIdx }, length: stack.length, spacing,
+    });
     stack.forEach((card, idx) => {
       const el = buildCardElement(card, colIdx, idx);
       el.style.top = `${idx * spacing}px`;
@@ -470,6 +474,7 @@ function dealFromStock() {
     return;
   }
   pushUndo();
+  selection = null;
   let dealt = 0;
   for (let i = 0; i < 10; i++) {
     const card = state.stock.pop();
@@ -508,8 +513,9 @@ function handlePointerDown(ev) {
   const idx = Number(cardEl.dataset.index);
   if (!canDragFrom(col, idx)) return;
   const rect = cardEl.getBoundingClientRect();
-  selection = { col, index: idx };
+  // Preserve the tap selection until the pointer crosses the drag threshold.
   dragState = {
+    source: { col, index: idx },
     preview: null,
     offsetX: ev.clientX - rect.left,
     offsetY: ev.clientY - rect.top,
@@ -518,7 +524,6 @@ function handlePointerDown(ev) {
     dragging: false,
     stackSpacing: getStackSpacing(state.tableau[col].length),
   };
-  render();
   sfx.play(BANK_SPIDER, 'pickup');
 }
 
@@ -594,6 +599,7 @@ function handlePointerMove(ev) {
   const dist = Math.hypot(ev.clientX - dragState.startX, ev.clientY - dragState.startY);
   if (!dragState.dragging && dist < 4) return;
   if (!dragState.dragging) {
+    selection = dragState.source;
     const fromStack = state.tableau[selection.col];
     const cards = fromStack.slice(selection.index);
     dragState.preview = buildDragPreview(cards, selection.col, selection.index, dragState.stackSpacing ?? cardLayout.metrics.stackSpacing);
@@ -632,6 +638,7 @@ function handleTableauClick(ev) {
     if (selection) moveSelectionTo(colIndex);
     return;
   }
+  if (selection && selection.col !== colIndex && moveSelectionTo(colIndex)) return;
   const cardIndex = Number(cardEl.dataset.index);
   if (!canDragFrom(colIndex, cardIndex)) {
     selection = null;
@@ -662,11 +669,6 @@ function attachEvents() {
     }
   });
 
-  window.addEventListener('resize', () => {
-    if (!state) return;
-    render();
-  });
-
   // Initialize layout system
   cardLayout.init({
     constraints: [{ columns: 10, element: tableauEl }],
@@ -676,7 +678,7 @@ function attachEvents() {
 
   newBtn.addEventListener('click', () => newGame());
   dealBtn.addEventListener('click', () => dealFromStock());
-  difficultySelect.addEventListener('change', () => newGame());
+  bindCardSettings({ storageKey: 'wingames.spider', onRedeal: newGame });
 }
 
 attachEvents();

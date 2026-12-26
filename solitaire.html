@@ -1,9 +1,10 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" class="card-game">
 <head>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta charset="UTF-8">
   <meta name="color-scheme" content="dark">
-  <title>Solitaire - Unicode</title>
+  <title>Klondike Solitaire</title>
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="solitaire.css">
 </head>
@@ -14,28 +15,11 @@
         <h1>Solitaire</h1>
         <p class="subtitle">Classic Klondike</p>
       </div>
-      <div class="options-row header-options">
-        <label>Draw
-          <select id="draw-mode">
-            <option value="1">1</option>
-            <option value="3" selected>3</option>
-          </select>
-        </label>
-        <label>Scoring
-          <select id="score-mode">
-            <option value="standard" selected>Standard</option>
-            <option value="vegas">Vegas</option>
-            <option value="none">No score</option>
-          </select>
-        </label>
-        <label class="checkbox">
-          <input type="checkbox" id="keep-vegas"> Keep Vegas bank
-        </label>
-      </div>
       <div class="quick-stats">
         <div>Score: <span id="score">0</span></div>
         <div>Time: <span id="time">0:00</span></div>
       </div>
+      <button id="options" class="icon-button" aria-label="Settings" title="Settings" aria-haspopup="dialog" aria-controls="options-modal">&#9881;</button>
     </header>
 
     <div class="hud">
@@ -83,6 +67,33 @@
       Undo reverts the last action (including draws).
     </p>
   </div>
+
+  <dialog id="options-modal" class="card-settings ms-modal-card" aria-labelledby="options-title">
+    <header class="ms-modal-header">
+      <h2 id="options-title">Settings</h2>
+    </header>
+    <div class="ms-modal-body">
+      <label>Draw
+        <select id="draw-mode" data-redeal>
+          <option value="1">1</option>
+          <option value="3" selected>3</option>
+        </select>
+      </label>
+      <label>Scoring
+        <select id="score-mode" data-redeal>
+          <option value="standard" selected>Standard</option>
+          <option value="vegas">Vegas</option>
+          <option value="none">No score</option>
+        </select>
+      </label>
+      <label class="checkbox">
+        <input type="checkbox" id="keep-vegas"> Keep Vegas bank between deals
+      </label>
+    </div>
+    <div class="ms-modal-actions">
+      <button id="options-close">Close</button>
+    </div>
+  </dialog>
 
   <script type="module" src="solitaire.js"></script>
 </body>

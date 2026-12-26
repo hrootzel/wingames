@@ -3,7 +3,7 @@
 }
 
 .golf #app {
-  max-width: 1100px;
+  max-width: 1420px;
 }
 
 .golf .pile.waste {
@@ -25,7 +25,7 @@
 }
 
 .golf-tableau {
-  grid-template-columns: repeat(auto-fit, minmax(var(--card-width), 1fr));
+  grid-template-columns: repeat(7, minmax(var(--card-width), 1fr));
   min-height: calc(var(--card-height) * 2.2);
 }
 

@@ -1,4 +1,5 @@
-import { CardRenderer, SUITS } from './card_renderer.js';
+import { bindCardSettings, readSetting, writeSetting } from './card_settings.js';
+import { createGameCardRenderer, SUITS } from './card_renderer.js';
 import { CardLayout } from './card_layout.js';
 
 const TABLEAU_COLS = 7;
@@ -32,10 +33,7 @@ const totalEl = document.getElementById('total');
 const newBtn = document.getElementById('new-game');
 const flipBtn = document.getElementById('flip-stock');
 const undoBtn = document.getElementById('undo');
-const optionsBtn = document.getElementById('options');
 
-const optionsModal = document.getElementById('options-modal');
-const optionsCloseBtn = document.getElementById('options-close');
 const optWrap = document.getElementById('opt-wrap-ak');
 const optKingRule = document.getElementById('opt-king-rule');
 const optStartEmpty = document.getElementById('opt-start-empty');
@@ -51,7 +49,7 @@ const scorecardEl = document.getElementById('scorecard');
 const resultNextBtn = document.getElementById('result-next');
 const resultRestartBtn = document.getElementById('result-restart');
 
-const cardRenderer = new CardRenderer();
+const cardRenderer = createGameCardRenderer(render);
 const cardLayout = new CardLayout();
 
 let options = loadOptions();
@@ -60,7 +58,7 @@ let undoSnapshot = null;
 let timerId = null;
 
 function loadOptions() {
-  const raw = localStorage.getItem(STORAGE_KEY);
+  const raw = readSetting(STORAGE_KEY);
   if (!raw) return { ...DEFAULT_OPTIONS };
   try {
     const parsed = JSON.parse(raw);
@@ -79,7 +77,7 @@ function loadOptions() {
 }
 
 function saveOptions() {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(options));
+  writeSetting(STORAGE_KEY, JSON.stringify(options));
 }
 
 function syncOptionsForm() {
@@ -472,16 +470,18 @@ function renderTableau() {
       }
     }
   }
+  const spacing = cardLayout.metrics.stackSpacing;
   state.tableau.forEach((stack, colIdx) => {
-    const col = cardRenderer.createStackElement({ className: 'tableau-col' });
-    col.dataset.col = String(colIdx);
+    const col = cardRenderer.createStackElement({
+      className: 'tableau-col', dataset: { col: colIdx }, length: stack.length, spacing,
+    });
     stack.forEach((card, idx) => {
       const el = cardRenderer.getCardElement(card);
       cardRenderer.resetCardInlineStyles(el);
       el.dataset.pile = 'tableau';
       el.dataset.col = String(colIdx);
       el.dataset.index = String(idx);
-      el.style.top = `${idx * cardLayout.metrics.stackSpacing}px`;
+      el.style.top = `${idx * spacing}px`;
       const isPlayable = idx === stack.length - 1 && playable.has(colIdx);
       el.classList.toggle('playable', isPlayable);
       col.appendChild(el);
@@ -563,42 +563,19 @@ function attachEvents() {
   newBtn.addEventListener('click', newGame);
   undoBtn.addEventListener('click', undo);
 
-  optionsBtn.addEventListener('click', () => {
-    syncOptionsForm();
-    openModal(optionsModal);
-  });
-  optionsCloseBtn.addEventListener('click', () => closeModal(optionsModal));
-  optionsModal.addEventListener('click', (ev) => {
-    if (ev.target === optionsModal) closeModal(optionsModal);
-  });
-
   resultNextBtn.addEventListener('click', advanceHole);
   resultRestartBtn.addEventListener('click', newGame);
 
-  optWrap.addEventListener('change', () => {
-    options.wrapAK = optWrap.checked;
-    saveOptions();
-    newGame();
-  });
-  optKingRule.addEventListener('change', () => {
-    options.kingRule = optKingRule.value;
-    saveOptions();
-    newGame();
-  });
-  optStartEmpty.addEventListener('change', () => {
-    options.startWasteEmpty = optStartEmpty.checked;
-    saveOptions();
-    newGame();
-  });
-  optScoring.addEventListener('change', () => {
-    options.scoringMode = optScoring.value;
-    saveOptions();
-    newGame();
-  });
-  optHoles.addEventListener('change', () => {
-    options.holes = Number(optHoles.value) === 9 ? 9 : 1;
-    saveOptions();
-    newGame();
+  bindCardSettings({
+    onRedeal() {
+      options.wrapAK = optWrap.checked;
+      options.kingRule = optKingRule.value;
+      options.startWasteEmpty = optStartEmpty.checked;
+      options.scoringMode = optScoring.value;
+      options.holes = Number(optHoles.value);
+      saveOptions();
+      newGame();
+    },
   });
   optAutoFlip.addEventListener('change', () => {
     options.autoFlipWhenNoMoves = optAutoFlip.checked;
@@ -612,14 +589,8 @@ function attachEvents() {
 
   document.addEventListener('keydown', (ev) => {
     if (ev.key === 'Escape') {
-      closeModal(optionsModal);
       closeModal(resultModal);
     }
-  });
-
-  window.addEventListener('resize', () => {
-    if (!state) return;
-    render();
   });
 
   // Initialize layout system

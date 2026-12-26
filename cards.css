@@ -40,7 +40,7 @@
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(var(--card-width), 1fr));
   gap: var(--card-gap);
-  min-height: calc(var(--card-height) * 3.2);
+  min-height: var(--card-height);
 }
 
 .tableau-wrap {
@@ -96,6 +96,33 @@
   padding-top: 6px;
 }
 
+/* The picker lives in existing game controls or an options dialog. */
+.deck-picker {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+}
+
+.deck-picker select {
+  font: inherit;
+  padding: 7px 8px;
+  cursor: pointer;
+}
+
+.card-game .ms-modal-body select {
+  color-scheme: light;
+  background: #fff;
+  color: #111827;
+  border-color: #9ca3af;
+}
+
+[data-deck="classic"] {
+  --deck-back: repeating-linear-gradient(45deg, #fff2 0 1px, transparent 1px 6px),
+    repeating-linear-gradient(-45deg, #fff2 0 1px, transparent 1px 6px), #882339;
+  --deck-edge: #62182a;
+}
+
 /* Pile placeholder */
 .pile {
   position: relative;
@@ -114,8 +141,8 @@
   width: 100%;
   height: 100%;
   border-radius: calc(10px * var(--card-scale));
-  border: 2px solid #102d65;
-  background: linear-gradient(145deg, #1d3b85, #102c5f);
+  border: 2px solid var(--deck-edge, #102d65);
+  background: var(--deck-back, linear-gradient(145deg, #1d3b85, #102c5f));
 }
 
 .pile.stock .card-back.empty {
@@ -130,7 +157,9 @@
   width: var(--card-width);
   height: var(--card-height);
   border-radius: calc(10px * var(--card-scale));
-  border: 2px solid #e5e7eb;
+  container-type: inline-size;
+  outline: 1px solid #dadce0;
+  outline-offset: -1px;
   background-color: var(--card);
   color: var(--ink);
   box-shadow: 0 calc(10px * var(--card-scale)) calc(24px * var(--card-scale)) rgba(0, 0, 0, 0.35);
@@ -139,8 +168,8 @@
   justify-content: center;
   font-weight: 700;
   user-select: none;
-  touch-action: none;
-  font-family: 'Segoe UI Emoji', 'Noto Color Emoji', 'Apple Color Emoji', sans-serif;
+  touch-action: manipulation;
+  font-family: Arial, sans-serif;
 }
 
 .card.red {
@@ -148,8 +177,8 @@
 }
 
 .card.face-down {
-  background: linear-gradient(145deg, #0d2148, #193a7a);
-  border-color: #163264;
+  background: var(--deck-back, linear-gradient(145deg, #0d2148, #193a7a));
+  outline-color: var(--deck-edge, #3963a0);
 }
 
 .card.selected {
@@ -158,83 +187,103 @@
   box-shadow: 0 10px 22px rgba(245, 158, 11, 0.35);
 }
 
-/* Card content */
-.card .card-content {
+/* Mode thresholds use the rendered card width, including in drag previews. */
+.card .card-content, .pips {
   position: absolute;
-  inset: calc(6px * var(--card-scale));
+  inset: 0;
+  pointer-events: none;
 }
 
 .corner {
   position: absolute;
-  font-size: calc(13px * var(--card-scale));
-  line-height: 1.05;
-}
-
-.corner.top {
-  left: 0;
-  top: 0;
-}
-
-.corner.bottom {
-  right: 0;
-  bottom: 0;
-  transform: rotate(180deg);
-}
-
-/* Pips grid - 3 cols × 7 rows (default) */
-.pips {
-  position: absolute;
-  inset: calc(18px * var(--card-scale)) calc(16px * var(--card-scale));
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  grid-template-rows: repeat(7, 1fr);
-  place-items: center;
-  font-size: calc(14px * var(--card-scale));
-  line-height: 1;
-}
-
-.pip {
-  font-size: inherit;
-}
-
-/* Pip layout modifiers */
-.pips-ace .pip {
-  font-size: calc(28px * var(--card-scale));
-}
-
-/* Two-column layouts (4, 6) - spread columns apart */
-.pips-two-col {
-  column-gap: calc(4px * var(--card-scale));
-}
-
-/* Compact 4-row grid for 5, 7-10 */
-.pips-compact {
-  grid-template-rows: repeat(4, 1fr);
-  inset: calc(18px * var(--card-scale)) calc(10px * var(--card-scale));
-  font-size: calc(13px * var(--card-scale));
-}
-
-/* 5 card - center pip between rows */
-.pips-five {
-  grid-template-rows: repeat(4, 1fr);
-  inset: calc(18px * var(--card-scale)) calc(10px * var(--card-scale));
-  font-size: calc(13px * var(--card-scale));
-}
-
-.pips-five .pip:nth-child(5) {
-  grid-row: 2 / 4;
-  align-self: center;
-  transform: translateY(45%);
-}
-
-/* Face cards */
-.face-label {
-  position: absolute;
-  inset: calc(18px * var(--card-scale)) calc(12px * var(--card-scale));
   display: flex;
   align-items: center;
-  justify-content: center;
-  font-size: calc(34px * var(--card-scale));
+  gap: 1cqw;
+  font: bold max(11px, 16cqw)/1 Arial, sans-serif;
+  letter-spacing: -0.04em;
+}
+
+.corner-suit { width: 0.92em; height: 0.92em; }
+.corner.top { left: 6%; top: 4%; }
+.corner.bottom { right: 6%; bottom: 4%; transform: rotate(180deg); }
+
+.pip, .compact-suit, .face-label {
+  position: absolute;
+  transform: translate(-50%, -50%);
+}
+
+.pip { width: 18%; }
+.pip.inverted { transform: translate(-50%, -50%) rotate(180deg); }
+.pips-ace .pip { width: 42%; }
+
+.compact-suit, .face-label {
+  top: 50%;
+  left: 50%;
+  width: 46%;
+}
+
+.compact-suit { display: none; }
+.face-label {
+  --ink: #16171c;
+  --paper: #fff9e9;
+  --red: #ca291d;
+  --gold: #f6b51a;
+  --stone: #c8b9a4;
+  --lead: var(--ink);
+  --accent: var(--red);
+  width: min(74%, calc(96% - 21px));
+}
+
+.face-label.court-letter {
+  text-align: center;
+  font: bold 50cqw/1 Georgia, serif;
+}
+
+.card.red .face-label {
+  --lead: var(--red);
+  --accent: var(--ink);
+}
+
+.face-label > svg:first-child { display: block; width: 100%; }
+
+.court-seal {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: 24%;
+  padding: 3%;
+  border-radius: 50%;
+  background: var(--paper);
+  outline: 1px solid var(--gold);
+}
+
+/* Narrow cards keep an 11px rank, so reserve more space above the pips. */
+@container (48px <= width < 72px) {
+  .pips { inset: 8% 0; }
+  .pip { width: 16%; }
+}
+
+@container (width < 48px) {
+  .face-label { width: min(63%, calc(104% - 17px)); }
+  .court-seal { display: none; }
+  .pips { display: none; }
+  .compact-suit { display: block; }
+  .corner { font-size: clamp(10px, 30cqw, 12px); }
+  .corner.top { top: 2%; }
+  .corner.bottom { bottom: 2%; }
+}
+
+@container (width >= 96px) {
+  .court-seal { outline-width: 2px; }
+  .face-label.court-letter {
+    width: 66%;
+    padding: 12cqw 0;
+    border: 3px double currentColor;
+    border-radius: 8%;
+    background: linear-gradient(135deg, #dba94330, transparent, #dba94330);
+  }
+  .pips-ace .pip { width: 48%; }
 }
 
 /* Drag preview */
@@ -279,14 +328,14 @@
 }
 
 /* Size presets via data attribute */
-[data-card-size="sm"] {
+:root[data-card-size="sm"] {
   --card-base-width: 72px;
   --card-base-height: 100px;
   --card-base-gap: 10px;
   --card-base-spacing: 20px;
 }
 
-[data-card-size="lg"] {
+:root[data-card-size="lg"] {
   --card-base-width: 104px;
   --card-base-height: 144px;
   --card-base-gap: 14px;
@@ -301,7 +350,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 44px;
+  font-size: calc(var(--card-width) * 0.44);
   font-weight: 900;
   color: #fbbf24;
   text-shadow: 0 4px 16px rgba(0, 0, 0, 0.7);
@@ -402,3 +451,66 @@
 .hidden {
   display: none !important;
 }
+
+/* Only the tableau games that implement pointer dragging need to suppress pans. */
+.card-game .tableau:not(.golf-tableau) .card,
+.card-game .freecell-top .card,
+.card-game .foundations-wrap .card,
+.card-game .waste .card[data-pile] {
+  touch-action: none;
+}
+
+.card-game .pile > .card {
+  top: -2px;
+  left: -2px;
+}
+
+.card-game .top-row { gap: var(--card-gap); }
+.card-game .ms-modal-card { max-height: 94dvh; overflow: auto; }
+
+@media (max-width: 700px), (max-height: 540px) {
+  .card-game #app {
+    max-width: 100%;
+    margin: 0 auto;
+    padding: 6px;
+  }
+  .card-game .board { padding: 4px; margin-top: 6px; }
+  .card-game .app-header { gap: 5px; flex-wrap: wrap; }
+  .card-game h1 { font-size: 21px; }
+  .card-game .quick-stats { display: flex; flex-wrap: wrap; gap: 8px; font-size: 12px; }
+  .card-game .hud, .card-game .tableau-wrap { margin-top: 6px; }
+  .card-game .bottom-controls { gap: 5px; flex-wrap: wrap; }
+  .card-game button { padding: 9px; }
+  .card-game .ms-modal-card { min-width: 0; max-width: 100%; }
+  .card-game .ms-modal-body label { flex-wrap: wrap; }
+  .card-game .ms-modal-body select { max-width: 100%; }
+  .card-game .pile-wrap { gap: 2px; }
+  .card-game .label { font-size: 11px; }
+}
+
+@media (max-height: 540px) {
+  .card-game .subtitle { display: none; }
+  .card-game .app-header { align-items: center; }
+}
+
+.card-game .card-settings {
+  margin: auto;
+  width: min(360px, 94vw);
+  min-width: 0;
+  max-width: 94vw;
+  border: 0;
+  color-scheme: light;
+}
+
+.card-settings::backdrop { background: rgba(15, 23, 42, 0.65); }
+.card-settings .ms-modal-body label:not(.checkbox) { justify-content: space-between; }
+.card-settings .ms-modal-body label.checkbox { flex-wrap: nowrap; }
+.card-settings .ms-modal-body input[type="checkbox"] { margin: 0; flex: none; }
+.card-settings .ms-modal-body select { min-width: 132px; margin: 0; }
+.card-settings .ms-modal-actions { flex-wrap: wrap; }
+@media (max-height: 440px) {
+  .card-settings .ms-modal-body { gap: 7px; }
+  .card-settings .ms-modal-actions, .card-settings > .modal-hint { margin-top: 8px; }
+}
+.card-settings > .modal-hint { margin-top: 14px; }
+.card-settings label:has(:disabled) { opacity: 0.6; }

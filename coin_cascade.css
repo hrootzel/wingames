@@ -1,150 +1,199 @@
 .coin-cascade {
-  --coin-panel: rgba(0, 0, 0, 0.24);
-  --coin-border: rgba(255, 255, 255, 0.12);
-  --coin-glow: rgba(34, 197, 94, 0.22);
+  --coin-border: #e6bd7773;
+  --gold: #ffe1a0;
+  font-family: "Segoe UI", sans-serif;
+  background:
+    radial-gradient(ellipse at 50% 38%, #1a596766, transparent 68%),
+    repeating-radial-gradient(circle at 50% 100%, transparent 0 10px, #a4daee0a 11px 12px, transparent 13px 20px) 0 0 / 80px 40px,
+    linear-gradient(#0e2939, #06101e);
+  min-height: 100vh;
 }
 
-.coin-cascade .cascade-board {
-  padding: 16px;
+.coin-cascade #app {
+  max-width: 640px;
+  margin: auto;
+  padding: max(4px, env(safe-area-inset-top)) max(4px, env(safe-area-inset-right))
+           max(4px, env(safe-area-inset-bottom)) max(4px, env(safe-area-inset-left));
+  height: 100vh;
+  height: 100dvh;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  gap: 4px;
+  border: none;
+  background: transparent;
+  box-shadow: none;
 }
 
-.coin-cascade .cascade-wrap {
-  --gs-gap: 12px;
-  --gs-hud-width: 210px;
-  --gs-snap-col-min: 140px;
-  min-width: 0;
-}
-
-.coin-cascade .cascade-stage {
+.coin-cascade #app > header, .coin-cascade footer {
   display: flex;
-  justify-content: center;
   align-items: center;
-  padding: 8px;
-  background: var(--coin-panel);
+  justify-content: space-between;
+  gap: 4px;
+  padding-inline: 6px;
   border-radius: 12px;
-  border: 1px solid var(--coin-border);
-  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.35);
-  min-width: 0;
+  background: linear-gradient(180deg, #173746e8, #0a1a29f5);
+  box-shadow: inset 0 0 0 1px #eccf9438, 0 4px 12px #0003;
 }
 
-.coin-cascade .cascade-surface {
-  width: 100%;
-  max-width: 100%;
-  margin-inline: auto;
+.coin-cascade h1 {
+  margin-left: 6px;
+  font: bold 19px/0.95 Georgia, serif;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  color: var(--gold);
+  text-shadow: 0 2px #663e1b;
+}
+.coin-cascade h1 span {
+  display: block;
+  text-align: center;
+  font-size: 15px;
+  letter-spacing: 4px;
+}
+.coin-cascade h1 span::before, .coin-cascade h1 span::after {
+  content: "\2726";
+  color: #76e5cb;
+  font-size: 12px;
+}
+
+.coin-cascade .stat {
+  padding: 4px 6px;
+  font-weight: 700;
+  font-size: 10px;
+  letter-spacing: 1.6px;
+  color: #97bcce;
+  text-transform: uppercase;
+}
+.coin-cascade strong {
+  color: white;
+  font-size: 17px;
+  font-variant-numeric: tabular-nums;
+}
+.coin-cascade .stat strong {
+  display: block;
+  font-size: 21px;
+  line-height: 1.1;
+  letter-spacing: 0;
+  font-weight: 800;
+}
+.coin-cascade #score { color: var(--gold); }
+.coin-cascade #chain { color: #80ffdc; }
+.coin-cascade button {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 8px 12px;
+  background: linear-gradient(#a3ffe7, #42d4b9);
+  box-shadow: inset 0 1px #ffffff7a, inset 0 -3px #053e4570, 0 2px 5px #0004;
+  color: #072c32;
+  touch-action: manipulation;
+}
+.coin-cascade button:active { transform: translateY(1px); }
+.coin-cascade #settings-toggle, .coin-cascade .icon-button {
+  color: var(--gold);
+  background: linear-gradient(#2c4e62, #143246);
+}
+.coin-cascade #app > header button {
+  padding: 0;
+  display: grid;
+  place-items: center;
+}
+.coin-cascade button svg { width: 24px; height: 24px; }
+.coin-cascade #pause svg { fill: currentColor; }
+.coin-cascade #pause.paused .pause-icon,
+.coin-cascade #pause:not(.paused) .play-icon { display: none; }
+
+.coin-cascade main {
+  position: relative;
+  display: grid;
+  place-items: center;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  container-type: size;
 }
 
 .coin-cascade #cascade-canvas {
+  display: block;
+  width: min(100%, 47.058824cqh);
+  height: auto;
+  max-height: 100%;
   border-radius: 12px;
-  border: 1px solid rgba(0, 0, 0, 0.6);
-  box-shadow: 0 0 18px rgba(0, 0, 0, 0.35), 0 0 24px var(--coin-glow);
-  background: #06121e;
+  box-shadow: 0 0 0 1px #030b17, 0 16px 42px #0009;
+  outline-offset: 1px;
   touch-action: none;
-}
-
-.coin-cascade .cascade-side {
-  display: grid;
-  grid-template-columns: 1fr;
-  gap: 12px;
-  min-width: 0;
-}
-
-.coin-cascade .panel-box {
-  background: var(--coin-panel);
-  border-radius: 12px;
-  border: 1px solid var(--coin-border);
-  padding: 12px;
-  min-width: 0;
-}
-
-.coin-cascade .panel-box h3 {
-  margin: 0 0 10px;
-  font-size: 14px;
-  text-transform: uppercase;
-  letter-spacing: 0.6px;
-  color: rgba(255, 255, 255, 0.76);
-}
-
-.coin-cascade .cascade-stats {
-  text-align: left;
-}
-
-.coin-cascade .cascade-controls {
-  margin-top: 0;
-  flex-direction: column;
-  align-items: stretch;
-  flex-wrap: nowrap;
-  width: 100%;
-}
-
-.coin-cascade .cascade-controls button {
-  width: 100%;
-}
-
-.coin-cascade .key-hints {
-  display: grid;
-  grid-template-columns: 1fr;
-  gap: 6px;
-  font-size: 13px;
-  color: rgba(255, 255, 255, 0.82);
-}
-
-.coin-cascade .key-hints .key {
-  display: inline-block;
-  min-width: 96px;
-  padding: 2px 6px;
-  border-radius: 6px;
-  background: rgba(0, 0, 0, 0.35);
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  font-weight: 700;
-  color: #93c5fd;
-  text-align: center;
-  margin-right: 6px;
-}
-
-.coin-cascade .cascade-footer {
-  margin-top: 12px;
-  display: grid;
-  gap: 12px;
-}
-
-.coin-cascade .cascade-footer .tips {
-  margin-top: 0;
-}
-
-.coin-cascade .footer-controls {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  align-items: center;
-  gap: 12px;
-}
-
-.coin-cascade .footer-controls h3 {
-  margin: 0;
-}
-
-.coin-cascade .footer-controls .key-hints {
-  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-}
-
-.coin-cascade .settings {
-  margin-left: auto;
-}
-
-.coin-cascade .icon-button {
-  min-width: 40px;
-  height: 40px;
-  padding: 0 12px;
-  border-radius: 10px;
-  border: 1px solid var(--coin-border);
-  background: rgba(0, 0, 0, 0.25);
-  color: inherit;
-  font-weight: 700;
   cursor: pointer;
-  box-shadow: 0 6px 14px rgba(0, 0, 0, 0.35);
 }
 
-.coin-cascade .icon-button:hover {
-  transform: translateY(-1px);
+.coin-cascade #break-panel {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: min(94%, 300px);
+  height: fit-content;
+  max-height: 100%;
+  overflow: auto;
+  padding: 16px;
+  border: 1px solid var(--coin-border);
+  border-radius: 16px;
+  background: linear-gradient(#173e50, #091729);
+  text-align: center;
+  line-height: 1.6;
+}
+
+.coin-cascade h2 {
+  font: bold 24px Georgia, serif;
+  color: var(--gold);
+}
+.coin-cascade #break-panel h2 { margin: 0 0 8px; }
+.coin-cascade #break-panel > div {
+  display: flex;
+  justify-content: space-between;
+  color: #afcfdc;
+  border-bottom: 1px solid #ffffff14;
+  padding: 3px;
+}
+.coin-cascade #status { padding-left: 6px; font-weight: 600; }
+.coin-cascade #status::before { content: "\2726"; color: #70e6ce; margin-right: 8px; }
+.coin-cascade summary { color: var(--gold); font-weight: 600; }
+.coin-cascade details[open] summary {
+  font: bold 21px Georgia, serif;
+  background: transparent;
+  border-bottom: 1px solid var(--coin-border);
+}
+.coin-cascade #break-panel button { margin-top: 12px; }
+.coin-cascade footer { font-size: 14px; color: #c3e6f5; }
+.coin-cascade details { max-width: 100%; }
+.coin-cascade summary { cursor: pointer; padding: 12px 4px; }
+.coin-cascade details[open] {
+  position: fixed;
+  inset: auto 0 env(safe-area-inset-bottom);
+  margin: auto;
+  max-width: 560px;
+  max-height: 85dvh;
+  overflow: auto;
+  padding: 8px 20px;
+  background: linear-gradient(#173e50, #091729);
+  border: 1px solid var(--coin-border);
+  border-radius: 16px;
+  box-shadow: 0 -8px 40px #0006;
+  z-index: 2;
+  line-height: 1.45;
+}
+
+@media (max-width: 560px) {
+  .coin-cascade h1 { display: none; }
+  .coin-cascade .stat strong { font-size: 18px; }
+}
+
+@media (orientation: landscape) and (max-height: 540px) {
+  .coin-cascade #app {
+    grid-template: 1fr auto / 1fr 45% 1fr;
+  }
+  .coin-cascade main { grid-area: 1 / 2 / 3 / 3; }
+  .coin-cascade #app > header, .coin-cascade footer {
+    flex-direction: column;
+    justify-content: center;
+    gap: 8px;
+  }
+  .coin-cascade footer { grid-area: 1 / 3 / 3 / 4; }
+  .coin-cascade #break-panel { width: min(80vw, 280px); }
 }
 
 .coin-cascade .hidden {
@@ -157,33 +206,34 @@
   gap: 8px;
 }
 
-.coin-cascade .ms-modal {
-  position: fixed;
-  inset: 0;
-  background: rgba(8, 12, 24, 0.65);
-  display: grid;
-  place-items: center;
-  z-index: 3000;
+.coin-cascade .cascade-dialog {
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: inherit;
 }
+.coin-cascade .cascade-dialog::backdrop { background: #050d19cc; }
 
-.coin-cascade .ms-modal-card {
-  background: #0f172a;
+.coin-cascade .cascade-dialog-card {
+  background: linear-gradient(#173e50, #091729);
   color: #e2e8f0;
   border-radius: 14px;
   border: 1px solid rgba(148, 163, 184, 0.4);
+  max-height: 94dvh;
+  overflow: auto;
   width: min(92vw, 420px);
   padding: 16px;
   box-shadow: 0 24px 40px rgba(0, 0, 0, 0.45);
 }
 
-.coin-cascade .ms-modal-header {
+.coin-cascade .cascade-dialog-header {
   display: flex;
   justify-content: space-between;
   align-items: center;
   gap: 12px;
 }
 
-.coin-cascade .ms-modal-header h2 {
+.coin-cascade .cascade-dialog-header h2 {
   margin: 0;
   font-size: 18px;
 }
@@ -221,4 +271,25 @@
   color: inherit;
   border: 1px solid rgba(148, 163, 184, 0.5);
   box-shadow: none;
+}
+
+.coin-cascade #exchange-guide {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 6px;
+  font-weight: bold;
+}
+
+.coin-cascade #exchange-guide > div {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: clamp(12px, 3vw, 16px);
+  color: var(--gold);
+}
+.coin-cascade #exchange-guide canvas { width: 32px; height: 32px; }
+@media (max-width: 350px) {
+  .coin-cascade .stat { padding-inline: 2px; letter-spacing: 0.5px; }
+  .coin-cascade .stat strong { font-size: 16px; }
+  .coin-cascade #exchange-guide { grid-template-columns: 1fr; }
 }

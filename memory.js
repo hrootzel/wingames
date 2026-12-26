@@ -1,4 +1,5 @@
-import { CardRenderer, SUITS } from './card_renderer.js';
+import { bindCardSettings } from './card_settings.js';
+import { createGameCardRenderer, SUITS } from './card_renderer.js';
 import { CardLayout } from './card_layout.js';
 
 const gridEl = document.getElementById('grid');
@@ -11,11 +12,11 @@ const newBtn = document.getElementById('new-game');
 const gridSizeSelect = document.getElementById('grid-size');
 const orientationSelect = document.getElementById('orientation');
 
-const cardRenderer = new CardRenderer();
+const cardRenderer = createGameCardRenderer(updateGrid);
 const cardLayout = new CardLayout();
 
 let state = null;
-let flipped = [];
+let pendingFlip = null;
 let locked = false;
 let timer = null;
 let startTime = null;
@@ -64,18 +65,18 @@ function newGame() {
     started: false,
   };
   
-  flipped = [];
+  clearTimeout(pendingFlip);
   locked = false;
   startTime = null;
   if (timer) clearInterval(timer);
   timer = null;
   
-  updateGrid();
+  resizeGrid();
   updateHud();
   statusEl.textContent = 'Click any card to start.';
 }
 
-function updateGrid() {
+function resizeGrid() {
   const totalCards = state.cards.length;
   const orientation = orientationSelect.value;
   
@@ -88,6 +89,15 @@ function updateGrid() {
   
   const [cols, rows] = gridConfigs[totalCards][orientation === 'vertical' ? 'v' : 'h'];
   gridEl.style.gridTemplateColumns = `repeat(${cols}, var(--card-width))`;
+  const controls = document.querySelector('.bottom-controls');
+  cardLayout.setConstraints([{
+    columns: cols, element: gridEl, rows,
+    get bottomMargin() { return controls.offsetHeight + 40; },
+  }]);
+  updateGrid();
+}
+
+function updateGrid() {
   gridEl.innerHTML = '';
   
   state.cards.forEach((card, idx) => {
@@ -152,39 +162,27 @@ function flipCard(idx) {
   }
   
   state.flipped.push(idx);
-  flipped.push(idx);
+
   updateGrid();
   
-  if (flipped.length === 2) {
+  if (state.flipped.length === 2) {
     locked = true;
     state.moves++;
     updateHud();
     
-    const [idx1, idx2] = flipped;
-    const card1 = state.cards[idx1];
-    const card2 = state.cards[idx2];
-    
-    if (card1.pairId === card2.pairId) {
-      // Match!
-      setTimeout(() => {
-        state.matched.add(card1.pairId);
+    const [first, second] = state.flipped.map(i => state.cards[i]);
+    const match = first.pairId === second.pairId;
+    pendingFlip = setTimeout(() => {
+      if (match) {
+        state.matched.add(first.pairId);
         state.pairs++;
-        state.flipped = state.flipped.filter(i => i !== idx1 && i !== idx2);
-        flipped = [];
-        locked = false;
-        updateGrid();
-        updateHud();
-        checkWin();
-      }, 600);
-    } else {
-      // No match
-      setTimeout(() => {
-        state.flipped = state.flipped.filter(i => i !== idx1 && i !== idx2);
-        flipped = [];
-        locked = false;
-        updateGrid();
-      }, 1000);
-    }
+      }
+      state.flipped = [];
+      locked = false;
+      updateGrid();
+      updateHud();
+      checkWin();
+    }, match ? 600 : 1000);
   }
 }
 
@@ -203,13 +201,7 @@ gridEl.addEventListener('click', (e) => {
 });
 
 newBtn.addEventListener('click', newGame);
-gridSizeSelect.addEventListener('change', newGame);
-orientationSelect.addEventListener('change', () => state && updateGrid());
-
-cardLayout.init({
-  constraints: [{ columns: 4, element: gridEl }],
-  observeElements: [gridEl],
-  onUpdate: () => state && updateGrid(),
-});
-
+bindCardSettings({ storageKey: 'wingames.memory', onRedeal: newGame });
+orientationSelect.addEventListener('change', resizeGrid);
+cardLayout.init({ observeElements: [gridEl] });
 newGame();

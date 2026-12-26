@@ -1,4 +1,5 @@
-import { CardRenderer, SUITS, SUIT_SYMBOLS, cardColor } from './card_renderer.js';
+import { bindCardSettings, readSetting, writeSetting } from './card_settings.js';
+import { createGameCardRenderer, SUITS, cardColor } from './card_renderer.js';
 import { CardLayout, calcStackSpacing, createDragPreviewCache, hideDragPreview } from './card_layout.js';
 
 const TABLEAU_COLS = 8;
@@ -12,7 +13,6 @@ const SIZE_PRESETS = {
   lg: { width: 104, height: 144, spacing: 28 },
 };
 
-const appEl = document.getElementById('app');
 const freecellsEl = document.getElementById('freecells');
 const foundationsEl = document.getElementById('foundations');
 const tableauEl = document.getElementById('tableau');
@@ -42,24 +42,23 @@ const statsBestTimeEl = document.getElementById('stats-best-time');
 const statsBestMovesEl = document.getElementById('stats-best-moves');
 const statsCloseBtn = document.getElementById('stats-close');
 
-const optionsModal = document.getElementById('options-modal');
 const optDealMode = document.getElementById('opt-deal-mode');
 const optSupermove = document.getElementById('opt-supermove');
 const optDisableCap = document.getElementById('opt-disable-cap');
 const optAutoFoundation = document.getElementById('opt-auto-foundation');
 const optOutlineValid = document.getElementById('opt-outline-valid');
 const optCardSize = document.getElementById('opt-card-size');
-const optionsCloseBtn = document.getElementById('options-close');
 
-const cardRenderer = new CardRenderer();
+const cardRenderer = createGameCardRenderer(render);
 const cardLayout = new CardLayout();
 
 function getStackSpacing(stackLength) {
   const m = cardLayout.metrics;
   return calcStackSpacing({
     stackLength,
-    containerTop: tableauEl?.getBoundingClientRect().top ?? 0,
+    containerTop: tableauEl.getBoundingClientRect().top + window.scrollY,
     cardHeight: m.cardHeight,
+    cardWidth: m.cardWidth,
     baseSpacing: m.stackSpacing,
     minSpacing: 10,
     tightenStart: 12,
@@ -83,7 +82,7 @@ let currentDealNumber = 1;
 let winOverlay = null;
 
 function loadOptions() {
-  const raw = localStorage.getItem('freecellOptions');
+  const raw = readSetting('freecellOptions');
   if (!raw) {
     return {
       dealMode: 'microsoft',
@@ -117,11 +116,11 @@ function loadOptions() {
 }
 
 function saveOptions() {
-  localStorage.setItem('freecellOptions', JSON.stringify(options));
+  writeSetting('freecellOptions', JSON.stringify(options));
 }
 
 function loadStats() {
-  const raw = localStorage.getItem('freecellStats');
+  const raw = readSetting('freecellStats');
   if (!raw) {
     return { gamesPlayed: 0, gamesWon: 0, currentStreak: 0, bestStreak: 0, bestTime: null, bestMoves: null };
   }
@@ -141,7 +140,7 @@ function loadStats() {
 }
 
 function saveStats() {
-  localStorage.setItem('freecellStats', JSON.stringify(stats));
+  writeSetting('freecellStats', JSON.stringify(stats));
 }
 
 function formatTime(seconds) {
@@ -210,17 +209,17 @@ function recordGameEnd(won) {
 }
 
 function applyOptions() {
-  appEl.dataset.cardSize = options.cardSize;
-  document.body.dataset.cardSize = options.cardSize;
-  optDealMode.value = options.dealMode;
+  document.documentElement.dataset.cardSize = options.cardSize;
+  cardLayout.refresh();
+  if (!optDealMode.closest('dialog').open) optDealMode.value = options.dealMode;
   optSupermove.checked = options.allowSupermove;
   optDisableCap.checked = options.disableSupermoveCap;
+  optDisableCap.disabled = !options.allowSupermove;
   optAutoFoundation.checked = options.autoFoundation;
   optOutlineValid.checked = options.outlineValid;
   optCardSize.value = options.cardSize;
   saveOptions();
   if (!options.outlineValid) clearDropIndicator();
-  render();
 }
 
 function makeMsRand(seed) {
@@ -461,7 +460,7 @@ function moveSelectionToTableau(destIndex, fromDrag = false) {
     if (!fromDrag) updateStatus('Invalid move.');
     return false;
   }
-  if (selection.source.type !== 'tableau' && moving.length > 1) return false;
+  if (moving.length > 1 && (!options.allowSupermove || selection.source.type !== 'tableau')) return false;
   if (selection.source.type === 'tableau' && !isValidTableauSequence(moving)) return false;
 
   const destIsEmpty = destStack.length === 0;
@@ -639,10 +638,11 @@ function renderFoundations() {
     slot.className = 'pile foundation-slot';
     slot.dataset.pile = 'foundation';
     slot.dataset.index = String(i);
-    slot.dataset.suit = SUIT_SYMBOLS[SUITS[i]];
+    slot.dataset.suit = SUITS[i];
     const stack = state.foundations[i];
     if (stack.length === 0) {
       slot.classList.add('empty');
+      slot.append(cardRenderer.suitIcon(SUITS[i], 'foundation-suit'));
     } else {
       const card = stack[stack.length - 1];
       slot.appendChild(buildCardElement(card, 'foundation', i, stack.length - 1));
@@ -655,7 +655,9 @@ function renderTableau() {
   tableauEl.innerHTML = '';
   state.tableau.forEach((stack, colIdx) => {
     const spacing = tableauSpacingForStack(stack.length);
-    const col = cardRenderer.createStackElement({ className: 'tableau-col', dataset: { col: colIdx } });
+    const col = cardRenderer.createStackElement({
+      className: 'tableau-col', dataset: { col: colIdx }, length: stack.length, spacing,
+    });
     stack.forEach((card, idx) => {
       const el = buildCardElement(card, 'tableau', colIdx, idx);
       el.style.top = `${idx * spacing}px`;
@@ -918,8 +920,9 @@ function handlePointerDown(ev) {
   const sel = selectionFromCardEl(cardEl);
   if (!sel) return;
   const rect = cardEl.getBoundingClientRect();
-  selection = sel;
+  // Preserve the tap selection until the pointer crosses the drag threshold.
   dragState = {
+    source: sel,
     preview: null,
     offsetX: ev.clientX - rect.left,
     offsetY: ev.clientY - rect.top,
@@ -946,6 +949,7 @@ function handlePointerMove(ev) {
   const dist = Math.hypot(ev.clientX - dragState.startX, ev.clientY - dragState.startY);
   if (!dragState.dragging && dist < 4) return;
   if (!dragState.dragging) {
+    selection = dragState.source;
     const cards = peekSelectionCards(selection);
     if (cards.length === 0 || !selection) {
       dragState = null;
@@ -1039,6 +1043,7 @@ function handleTableauClick(ev) {
   const stack = state.tableau[colIndex];
   const card = stack[cardIndex];
   const sel = { source: { type: 'tableau', index: colIndex }, cardIndex };
+  if (!options.allowSupermove && cardIndex !== stack.length - 1) return;
   if (!isValidTableauSequence(stack.slice(cardIndex))) return;
   handleCardClick(sel, card);
 }
@@ -1085,7 +1090,6 @@ function attachEvents() {
     openModal(statsModal);
   });
   undoBtn.addEventListener('click', () => undo());
-  optionsBtn.addEventListener('click', () => openModal(optionsModal));
   autoMoveBtn.addEventListener('click', () => autoMoveAll());
 
   selectGameOk.addEventListener('click', () => {
@@ -1099,15 +1103,12 @@ function attachEvents() {
   selectGameCancel.addEventListener('click', () => closeModal(selectGameModal));
 
   statsCloseBtn.addEventListener('click', () => closeModal(statsModal));
-  optionsCloseBtn.addEventListener('click', () => closeModal(optionsModal));
-  optionsModal.addEventListener('click', (ev) => {
-    if (ev.target === optionsModal) closeModal(optionsModal);
-  });
-
-  optDealMode.addEventListener('change', () => {
-    options.dealMode = optDealMode.value === 'random' ? 'random' : 'microsoft';
-    applyOptions();
-    newGame();
+  bindCardSettings({
+    onRedeal() {
+      options.dealMode = optDealMode.value;
+      applyOptions();
+      newGame();
+    },
   });
   optSupermove.addEventListener('change', () => {
     options.allowSupermove = optSupermove.checked;
@@ -1130,10 +1131,6 @@ function attachEvents() {
     applyOptions();
   });
 
-  window.addEventListener('resize', () => {
-    render();
-  });
-
   // Initialize layout system
   cardLayout.init({
     constraints: [{ columns: TABLEAU_COLS, element: tableauEl }],
@@ -1145,7 +1142,6 @@ function attachEvents() {
     if (ev.key === 'Escape') {
       closeModal(selectGameModal);
       closeModal(statsModal);
-      closeModal(optionsModal);
     }
     if (ev.key === 'F2') {
       ev.preventDefault();
@@ -1160,7 +1156,7 @@ function attachEvents() {
       openModal(statsModal);
     } else if (ev.key === 'F5') {
       ev.preventDefault();
-      openModal(optionsModal);
+      optionsBtn.click();
     } else if (ev.key === 'F10') {
       ev.preventDefault();
       undo();

@@ -1,35 +1,26 @@
+import { coinSprite, gemSprite } from './coin_cascade_art.mjs';
 import { SfxEngine } from './sfx_engine.js';
 import { BANK_COIN_CASCADE } from './sfx_bank_coin_cascade.js';
-import { initGameShell } from './game-shell.js';
 import {
   COLS,
   ROWS_VISIBLE,
-  ROWS_BUFFER,
   ROWS,
   VISIBLE_START,
   CELL_EMPTY,
-  CELL_I,
-  CELL_V,
-  CELL_X,
-  CELL_L,
-  CELL_C,
-  CELL_D,
   CELL_PLUS,
-  CELL_MINUS,
   REQUIRE,
-  DENOM,
   makeRng,
   isCoin,
   tierOf,
-  cellOfTier,
   createBoard,
   descentIntervalMs,
-  generateSpawnRow as engineGenerateSpawnRow,
-  countOccupied as engineCountOccupied,
-  findBottomOccupiedRow as engineFindBottomOccupiedRow,
-  findGroups as engineFindGroups,
-  selectUpgradeSpawn as engineSelectUpgradeSpawn,
-  applyScoreForStep as engineApplyScoreForStep,
+  findBottomOccupiedRow,
+  seedInitialRowsTop,
+  grabFromColumn,
+  throwToColumn,
+  previewThrow,
+  descentStep,
+  resolveSteps,
 } from './coin_cascade_engine.mjs';
 
 const ROMAN_NUMERALS = ['I', 'V', 'X', 'L', 'C', 'D'];
@@ -55,20 +46,22 @@ const STORAGE = {
 const DEFAULT_SETTINGS = {
   difficulty: 4,
   audioEnabled: true,
-  numeralMode: 'roman',
+  numeralMode: matchMedia('(pointer: coarse)').matches ? 'arabic' : 'roman',
 };
 
-const COIN_STYLE = [
-  { ring: '#8f4f2d', center: '#c57a4f', hi: '#f6d7be', shadow: '#5f2f16', text: '#2f180c' },
-  { ring: '#7d5a35', center: '#bf8b4e', hi: '#f0d1a4', shadow: '#543518', text: '#2a1a0d' },
-  { ring: '#7a818b', center: '#b9c2cf', hi: '#f7fafc', shadow: '#4f5560', text: '#1f2733' },
-  { ring: '#c69f4f', center: '#c4c7ca', hi: '#fff4d4', shadow: '#7a6947', text: '#2c2a25' },
-  { ring: '#ba8e1d', center: '#ebc74c', hi: '#fff1ab', shadow: '#6f500e', text: '#2e220a' },
-  { ring: '#b8c4d4', center: '#e4edf8', hi: '#ffffff', shadow: '#748192', text: '#1f2e3e' },
-];
-
 const canvas = document.getElementById('cascade-canvas');
+const WIDTH = canvas.width;
+const HEIGHT = canvas.height;
 const ctx = canvas.getContext('2d');
+
+function scaleCanvas() {
+  const scale = clamp(Math.ceil(canvas.clientWidth * window.devicePixelRatio / WIDTH), 2, 3);
+  if (canvas.width === WIDTH * scale) return;
+  canvas.width = WIDTH * scale;
+  canvas.height = HEIGHT * scale;
+  ctx.setTransform(scale, 0, 0, scale, 0, 0);
+}
+new ResizeObserver(scaleCanvas).observe(canvas);
 
 const scoreEl = document.getElementById('score');
 const levelEl = document.getElementById('level');
@@ -109,6 +102,7 @@ function clamp(value, min, max) {
 }
 
 function toNumber(value, fallback) {
+  if (value == null || value === '') return fallback;
   const num = Number(value);
   return Number.isFinite(num) ? num : fallback;
 }
@@ -118,11 +112,11 @@ function makeGame() {
   return {
     rng: makeRng(seed),
     board: createBoard(),
+    preview: null,
     hand: { col: 0, stack: [] },
     score: 0,
     level: 1,
     levelProgress: 0,
-    chainsTotal: 0,
     maxChain: 0,
     lastChain: 0,
     coinsCleared: 0,
@@ -156,16 +150,23 @@ function sanitizeSettings(next) {
 }
 
 function loadSettings() {
-  const difficulty = toNumber(localStorage.getItem(STORAGE.difficulty), DEFAULT_SETTINGS.difficulty);
-  const audioEnabled = localStorage.getItem(STORAGE.audioEnabled) !== 'false';
-  const numeralMode = localStorage.getItem(STORAGE.numeralMode) ?? DEFAULT_SETTINGS.numeralMode;
-  return sanitizeSettings({ difficulty, audioEnabled, numeralMode });
+  try {
+    return sanitizeSettings({
+      difficulty: localStorage.getItem(STORAGE.difficulty),
+      audioEnabled: localStorage.getItem(STORAGE.audioEnabled) !== 'false',
+      numeralMode: localStorage.getItem(STORAGE.numeralMode) ?? DEFAULT_SETTINGS.numeralMode,
+    });
+  } catch {
+    return { ...DEFAULT_SETTINGS };
+  }
 }
 
 function saveSettings(next) {
-  localStorage.setItem(STORAGE.difficulty, String(next.difficulty));
-  localStorage.setItem(STORAGE.audioEnabled, next.audioEnabled ? 'true' : 'false');
-  localStorage.setItem(STORAGE.numeralMode, next.numeralMode);
+  try {
+    for (const [key, name] of Object.entries(STORAGE)) localStorage.setItem(name, String(next[key]));
+  } catch {
+    // Storage can be disabled. Keep using the in-memory preferences.
+  }
 }
 
 function syncSettingsUI(next) {
@@ -180,25 +181,30 @@ function applySettingsFromUI() {
     numeralMode: numeralModeSelect.value,
     audioEnabled: audioEnabledSelect.value === 'on',
   });
+  const restart = next.difficulty !== settings.difficulty;
   settings = next;
   saveSettings(settings);
   syncSettingsUI(settings);
+  renderGuide();
   sfx.setEnabled(settings.audioEnabled);
-  newGame();
+  unlockAudio();
+  if (restart) newGame();
 }
 
 function isSettingsOpen() {
-  return settingsModal && !settingsModal.classList.contains('hidden');
+  return settingsModal.open;
 }
 
 function openSettings() {
+  cancelInput();
   syncSettingsUI(settings);
-  settingsModal.classList.remove('hidden');
+  settingsApply.textContent = 'Apply';
+  settingsModal.showModal();
   settingsToggle.setAttribute('aria-expanded', 'true');
 }
 
 function closeSettings() {
-  settingsModal.classList.add('hidden');
+  settingsModal.close();
   settingsToggle.setAttribute('aria-expanded', 'false');
 }
 
@@ -206,163 +212,8 @@ function actionCooldownMs(level) {
   return Math.max(60, 140 - level * 2);
 }
 
-function generateSpawnRow(level, difficulty) {
-  return engineGenerateSpawnRow({ rng: game.rng, level, difficulty });
-}
-
-function countOccupied(col) {
-  return engineCountOccupied(game.board, col);
-}
-
-function findBottomOccupiedRow(col) {
-  return engineFindBottomOccupiedRow(game.board, col);
-}
-
-function applyGravity() {
-  for (let c = 0; c < COLS; c++) {
-    let write = 0;
-    for (let r = 0; r < ROWS; r++) {
-      const cell = game.board[r][c];
-      if (cell !== CELL_EMPTY) {
-        if (write !== r) {
-          game.board[write][c] = cell;
-          game.board[r][c] = CELL_EMPTY;
-        }
-        write++;
-      }
-    }
-  }
-}
-
-function applyGravityWithMoves(activeSet = null) {
-  const next = createBoard();
-  const moves = [];
-  const nextActive = activeSet ? new Set() : null;
-  const movedSet = new Set();
-  for (let c = 0; c < COLS; c++) {
-    let write = 0;
-    for (let r = 0; r < ROWS; r++) {
-      const cell = game.board[r][c];
-      if (cell === CELL_EMPTY) continue;
-      if (nextActive && activeSet.has(cellKey(r, c))) nextActive.add(cellKey(write, c));
-      if (write !== r) movedSet.add(cellKey(write, c));
-      next[write][c] = cell;
-      if (write !== r) moves.push({ cell, fromR: r, toR: write, c });
-      write++;
-    }
-  }
-  game.board = next;
-  return { moves, activeSet: nextActive, movedSet: movedSet.size > 0 ? movedSet : null };
-}
-
 function cellKey(r, c) {
-  return `${r},${c}`;
-}
-
-function makeActiveSet(activeCells) {
-  if (!Array.isArray(activeCells) || activeCells.length === 0) return null;
-  const active = new Set();
-  for (const cell of activeCells) {
-    if (!Array.isArray(cell) || cell.length !== 2) continue;
-    const [r, c] = cell;
-    if (r < 0 || r >= ROWS || c < 0 || c >= COLS) continue;
-    active.add(cellKey(r, c));
-  }
-  return active.size > 0 ? active : null;
-}
-
-function groupTouchesActive(group, activeSet) {
-  if (!activeSet) return true;
-  for (const [r, c] of group.cells) {
-    if (activeSet.has(cellKey(r, c))) return true;
-  }
-  return false;
-}
-
-function rankUpAllOfTier(tier) {
-  let count = 0;
-  for (let r = 0; r < ROWS; r++) {
-    for (let c = 0; c < COLS; c++) {
-      if (tierOf(game.board[r][c]) === tier) {
-        count++;
-        if (tier < 5) game.board[r][c] = cellOfTier(tier + 1);
-        else game.board[r][c] = CELL_EMPTY;
-      }
-    }
-  }
-  return count;
-}
-
-function eraseAllOfTier(tier) {
-  let count = 0;
-  for (let r = 0; r < ROWS; r++) {
-    for (let c = 0; c < COLS; c++) {
-      if (tierOf(game.board[r][c]) === tier) {
-        game.board[r][c] = CELL_EMPTY;
-        count++;
-      }
-    }
-  }
-  return count;
-}
-
-function activateSpecialsOnce(activeSet = null) {
-  let changed = false;
-  let scoreDelta = 0;
-  let cleared = 0;
-  let specialActivations = 0;
-
-  for (let r = 0; r < ROWS; r++) {
-    for (let c = 0; c < COLS; c++) {
-      const cell = game.board[r][c];
-      if (cell !== CELL_PLUS && cell !== CELL_MINUS) continue;
-      if (activeSet && !activeSet.has(cellKey(r, c))) continue;
-
-      let rr = r - 1;
-      while (rr >= 0 && game.board[rr][c] === CELL_EMPTY) rr--;
-
-      if (rr >= 0 && isCoin(game.board[rr][c])) {
-        const tier = tierOf(game.board[rr][c]);
-        let affected = 0;
-        if (cell === CELL_PLUS) {
-          affected = rankUpAllOfTier(tier);
-          scoreDelta += DENOM[tier] * affected * 6;
-          playSfx('plus');
-        } else {
-          affected = eraseAllOfTier(tier);
-          cleared += affected;
-          scoreDelta += DENOM[tier] * affected * 8;
-          playSfx('minus');
-        }
-        changed = changed || affected > 0;
-        specialActivations++;
-      } else {
-        playSfx('fizzle');
-      }
-      game.board[r][c] = CELL_EMPTY;
-    }
-  }
-
-  return { changed, scoreDelta, cleared, specialActivations };
-}
-
-function findGroups() {
-  return engineFindGroups(game.board);
-}
-
-function selectUpgradeSpawn(cells) {
-  return engineSelectUpgradeSpawn(cells);
-}
-
-function findTopFreeRow(col) {
-  for (let r = 0; r < ROWS; r++) {
-    if (game.board[r][col] === CELL_EMPTY) return r;
-  }
-  return -1;
-}
-
-function applyScoreForStep(conversions, chainStep) {
-  return engineApplyScoreForStep(conversions, chainStep);
+  return r * COLS + c;
 }
 
 function addBanner(text) {
@@ -400,172 +251,35 @@ function maybeLevelUp() {
   }
 }
 
-function finalizeResolve() {
-  const resolve = game.resolve;
-  if (!resolve) return;
-  game.lastChain = resolve.chain;
-  if (resolve.chain > 0) game.status = `Chain ${resolve.chain}!`;
-  updateProgressFromClear(resolve.clearedInResolve, resolve.specialsInResolve);
-  maybeLevelUp();
-  game.resolve = null;
-  game.resolving = false;
-}
-
 function processResolveStep() {
   const resolve = game.resolve;
-  if (!resolve) return;
-  if (resolve.anim) return;
-  let usedPendingTrigger = false;
-  let triggerSet = null;
-  if (resolve.scoped) {
-    if (resolve.pendingTriggerSet) {
-      triggerSet = resolve.pendingTriggerSet;
-      resolve.pendingTriggerSet = null;
-      usedPendingTrigger = true;
-    } else {
-      triggerSet = resolve.activeSet;
-    }
-  }
-  if (resolve.guard++ >= 64) {
-    finalizeResolve();
+  const { value, done } = resolve.steps.next();
+  if (done) {
+    game.lastChain = value.chain;
+    if (value.chain > 0) game.status = 'Chain ' + value.chain + '!';
+    updateProgressFromClear(value.clearedInResolve, value.specialsInResolve);
+    maybeLevelUp();
+    game.resolve = null;
+    game.resolving = false;
     return;
   }
-
-  if (resolve.useGravity && !usedPendingTrigger) {
-    const grav = applyGravityWithMoves(resolve.activeSet);
-    if (resolve.activeSet) resolve.activeSet = grav.activeSet;
-    if (resolve.scoped) {
-      if (resolve.activeSet || grav.movedSet) {
-        triggerSet = new Set();
-        if (resolve.activeSet) for (const k of resolve.activeSet) triggerSet.add(k);
-        if (grav.movedSet) for (const k of grav.movedSet) triggerSet.add(k);
-      } else {
-        triggerSet = null;
-      }
-    }
-    const moves = grav.moves;
-    if (moves.length > 0) {
-      if (resolve.scoped) resolve.pendingTriggerSet = triggerSet;
-      resolve.anim = {
-        kind: 'gravity',
-        moves,
-        elapsed: 0,
-        duration: RESOLVE_STEP_MS,
-        targetSet: new Set(moves.map((m) => cellKey(m.toR, m.c))),
-      };
-      return;
-    }
-  }
-  const specialResult = activateSpecialsOnce(resolve.scoped ? triggerSet ?? new Set() : null);
-  if (specialResult.scoreDelta > 0) {
-    game.score += specialResult.scoreDelta;
-    addScorePopup(`+${specialResult.scoreDelta}`, view.originX + view.fieldW * 0.5, view.originY + view.fieldH * 0.35);
-  }
-  resolve.clearedInResolve += specialResult.cleared;
-  resolve.specialsInResolve += specialResult.specialActivations;
-
-  const groups = findGroups();
-  const toConvert = groups
-    .map((g) => ({
-      ...g,
-      setSize: REQUIRE[g.tier],
-    }))
-    .filter((g) => g.cells.length >= g.setSize && (!resolve.scoped || (triggerSet && groupTouchesActive(g, triggerSet))));
-  if (toConvert.length === 0) {
-    if (resolve.useGravity && specialResult.changed) {
-      const gravAfterSpecial = applyGravityWithMoves(resolve.scoped ? resolve.activeSet : null);
-      if (resolve.scoped) {
-        resolve.activeSet = gravAfterSpecial.activeSet;
-        if (resolve.activeSet || gravAfterSpecial.movedSet) {
-          const seeded = new Set();
-          if (resolve.activeSet) for (const k of resolve.activeSet) seeded.add(k);
-          if (gravAfterSpecial.movedSet) for (const k of gravAfterSpecial.movedSet) seeded.add(k);
-          resolve.activeSet = seeded.size > 0 ? seeded : null;
-          if (gravAfterSpecial.moves.length > 0) {
-            resolve.pendingTriggerSet = resolve.activeSet;
-            resolve.anim = {
-              kind: 'gravity',
-              moves: gravAfterSpecial.moves,
-              elapsed: 0,
-              duration: RESOLVE_STEP_MS,
-              targetSet: new Set(gravAfterSpecial.moves.map((m) => cellKey(m.toR, m.c))),
-            };
-          }
-          return;
-        }
-      } else if (gravAfterSpecial.moves.length > 0) {
-        resolve.anim = {
-          kind: 'gravity',
-          moves: gravAfterSpecial.moves,
-          elapsed: 0,
-          duration: RESOLVE_STEP_MS,
-          targetSet: new Set(gravAfterSpecial.moves.map((m) => cellKey(m.toR, m.c))),
-        };
-        return;
-      } else {
-        return;
-      }
-    }
-    finalizeResolve();
+  if (value.kind === 'gravity') {
+    resolve.anim = {
+      ...value, elapsed: 0, duration: RESOLVE_STEP_MS,
+      targetSet: new Set(value.moves.map(m => cellKey(m.toR, m.c))),
+    };
     return;
   }
-
-  resolve.chain++;
-  game.lastChain = resolve.chain;
-  const clearMask = Array.from({ length: ROWS }, () => Array(COLS).fill(false));
-  const spawns = [];
-  const conversions = [];
-  const removedCells = [];
-
-  for (const group of toConvert) {
-    const sorted = group.cells.slice().sort((a, b) => {
-      if (a[0] !== b[0]) return b[0] - a[0];
-      return b[1] - a[1];
-    });
-    const activeInGroup = triggerSet
-      ? group.cells
-          .filter(([r, c]) => triggerSet.has(cellKey(r, c)))
-          .sort((a, b) => (a[0] !== b[0] ? b[0] - a[0] : b[1] - a[1]))
-      : [];
-    const consumed = sorted;
-    for (const [r, c] of consumed) {
-      clearMask[r][c] = true;
-      removedCells.push([r, c]);
-    }
-
-    if (group.tier < 5) {
-      const anchor = activeInGroup[0] ?? selectUpgradeSpawn(consumed);
-      spawns.push({ r: anchor[0], c: anchor[1], cell: cellOfTier(group.tier + 1), sources: consumed });
-    }
-    conversions.push({ tier: group.tier, size: consumed.length });
+  if (value.kind === 'special') {
+    for (const effect of value.effects) playSfx(effect);
+    game.coinsCleared += value.cleared;
+    game.score += value.scoreDelta;
+    if (value.scoreDelta) addScorePopup('+' + value.scoreDelta, WIDTH / 2, HEIGHT * 0.35);
+    return;
   }
-
-  let removedCount = 0;
-  for (let r = 0; r < ROWS; r++) {
-    for (let c = 0; c < COLS; c++) {
-      if (clearMask[r][c]) {
-        game.board[r][c] = CELL_EMPTY;
-        removedCount++;
-      }
-    }
-  }
-  resolve.clearedInResolve += removedCount;
-  game.coinsCleared += removedCount;
-
-  const placedSpawns = [];
-  for (const spawn of spawns) {
-    let r = spawn.r;
-    if (r < 0 || r >= ROWS || game.board[r][spawn.c] !== CELL_EMPTY) r = findTopFreeRow(spawn.c);
-    if (r < 0) continue;
-    game.board[r][spawn.c] = spawn.cell;
-    placedSpawns.push({ r, c: spawn.c, cell: spawn.cell, sources: spawn.sources ?? [] });
-  }
-  if (resolve.scoped) {
-    resolve.activeSet = new Set(placedSpawns.map((s) => cellKey(s.r, s.c)));
-    if (resolve.activeSet.size === 0) resolve.activeSet = null;
-  }
-
-  const stepPoints = applyScoreForStep(conversions, resolve.chain);
+  const { placedSpawns, removedCells, conversions, points: stepPoints, chain } = value;
+  game.lastChain = chain;
+  game.coinsCleared += removedCells.length;
   game.score += stepPoints;
   if (removedCells.length > 0) {
     let sumX = 0;
@@ -577,12 +291,11 @@ function processResolveStep() {
     }
     addScorePopup(`+${stepPoints}`, sumX / removedCells.length, sumY / removedCells.length);
   }
-  if (resolve.chain >= 2) addBanner(`${resolve.chain} CHAIN`);
-  game.status = `Chain ${resolve.chain}! +${stepPoints}`;
-  playSfx(resolve.chain >= 2 || conversions.length >= 2 ? 'convertBig' : 'convertSmall');
-  playSfx('chainStep', { chain: resolve.chain, groups: conversions.length });
-  game.maxChain = Math.max(game.maxChain, resolve.chain);
-  game.chainsTotal += 1;
+  if (chain >= 2) addBanner(`${chain} CHAIN`);
+  game.status = `Chain ${chain}! +${stepPoints}`;
+  playSfx(chain >= 2 || conversions.length >= 2 ? 'convertBig' : 'convertSmall');
+  playSfx('chainStep', { chain, groups: conversions.length });
+  game.maxChain = Math.max(game.maxChain, chain);
 
   if (placedSpawns.length > 0 && removedCells.length > 0) {
     const fly = [];
@@ -605,8 +318,8 @@ function processResolveStep() {
       }
       const pCount = 12;
       for (let i = 0; i < pCount; i++) {
-        const a = (Math.PI * 2 * i) / pCount + game.rng.next() * 0.28;
-        const speed = 16 + game.rng.next() * 44;
+        const a = (Math.PI * 2 * i) / pCount + Math.random() * 0.28;
+        const speed = 16 + Math.random() * 44;
         particles.push({ x: toX, y: toY, vx: Math.cos(a) * speed, vy: Math.sin(a) * speed, life: 1 });
       }
     }
@@ -614,123 +327,126 @@ function processResolveStep() {
   }
 }
 
-function resolveBoard(options = {}) {
-  if (game.resolving || game.gameOver) return;
-  game.resolve = {
-    useGravity: options.applyGravity !== false,
-    scoped: Array.isArray(options.activeCells),
-    activeSet: makeActiveSet(options.activeCells),
-    pendingTriggerSet: null,
-    chain: 0,
-    guard: 0,
-    delay: 0,
-    anim: null,
-    clearedInResolve: 0,
-    specialsInResolve: 0,
-  };
-  game.resolving = true;
-}
-
 function gameOver() {
+  cancelInput();
   if (game.gameOver) return;
   game.gameOver = true;
   game.status = 'Game Over';
   playSfx('gameOver');
 }
 
-function descentStep() {
-  if (game.gameOver) return;
-
-  for (let c = 0; c < COLS; c++) {
-    if (game.board[ROWS - 1][c] !== CELL_EMPTY) {
-      gameOver();
-      return;
-    }
-  }
-
-  for (let r = ROWS - 2; r >= 0; r--) {
-    for (let c = 0; c < COLS; c++) {
-      game.board[r + 1][c] = game.board[r][c];
-    }
-  }
-
-  const row = generateSpawnRow(game.level, settings.difficulty);
-  for (let c = 0; c < COLS; c++) game.board[0][c] = row[c];
-
-  playSfx('tick');
+function advanceRow() {
+  game.preview = null;
+  const result = descentStep(game.board, { rng: game.rng, level: game.level, difficulty: settings.difficulty });
+  if (result.gameOver) gameOver();
+  else playSfx('tick');
 }
 
-function grabFromColumn(col) {
-  let r = findBottomOccupiedRow(col);
-  if (r < 0) return false;
-  const type = game.board[r][col];
-  if (game.hand.stack.length > 0 && game.hand.stack[0] !== type) return false;
-
-  let grabbed = 0;
-  while (r >= 0 && game.board[r][col] === type) {
-    game.hand.stack.push(type);
-    game.board[r][col] = CELL_EMPTY;
-    grabbed++;
-    r--;
-  }
-  if (grabbed > 0) {
-    game.status = `Grabbed x${grabbed}`;
-    playSfx('grab');
-    return true;
-  }
-  return false;
-}
-
-function throwToColumn(col) {
-  if (game.hand.stack.length === 0) return false;
-  applyGravity();
-  const height = countOccupied(col);
-  const startRow = height;
-  if (startRow + game.hand.stack.length > ROWS) {
-    gameOver();
-    return false;
-  }
-
-  const placed = [];
-  for (let i = 0; i < game.hand.stack.length; i++) {
-    const r = startRow + i;
-    game.board[r][col] = game.hand.stack[i];
-    placed.push([r, col]);
-  }
-  game.hand.stack.length = 0;
-  game.status = 'Thrown';
-  playSfx('throw');
-  playSfx('land');
-  resolveBoard({ activeCells: placed });
+function grab(col) {
+  const row = findBottomOccupiedRow(game.board, col);
+  const grabbed = grabFromColumn(game.board, game.hand.stack, col);
+  if (!grabbed) return false;
+  game.preview = null;
+  game.status = 'Grabbed x' + grabbed;
+  game.fx.transfer = { grab: true, cell: game.hand.stack[0], row, col, duration: 83, elapsed: 0 };
+  playSfx('grab');
   return true;
 }
 
-function doAction() {
-  if (game.paused || game.gameOver || game.resolving || isSettingsOpen()) return;
-  if (game.timers.actionCooldown > 0) return;
-
-  let acted = false;
-  if (game.hand.stack.length === 0) acted = grabFromColumn(game.hand.col);
-  else acted = throwToColumn(game.hand.col);
-
-  if (acted) game.timers.actionCooldown = actionCooldownMs(game.level);
+function launch(col) {
+  const cell = game.hand.stack[0];
+  const shot = throwToColumn(game.board, game.hand.stack, col);
+  if (shot.overflow) gameOver();
+  if (!shot.ok) return false;
+  game.status = 'Thrown';
+  playSfx('throw');
+  game.fx.transfer = { cell, row: shot.placed[0][0], col, duration: 100, elapsed: 0 };
+  game.resolving = true;
+  game.resolve = {
+    steps: resolveSteps(game.board, { activeCells: shot.placed }),
+    delay: 150,
+    anim: null,
+  };
+  return true;
 }
 
-function setColumnFromClientX(clientX) {
-  const rect = canvas.getBoundingClientRect();
-  const x = clientX - rect.left;
-  const logicalX = x * (canvas.width / rect.width);
-  const col = clamp(Math.floor((logicalX - view.originX) / view.cellSize), 0, COLS - 1);
-  if (col !== game.hand.col) {
-    game.hand.col = col;
-    playSfx('move');
+let gesture = null;
+let pending = null;
+
+function cancelInput() {
+  pending = null;
+  const id = gesture?.id;
+  gesture = null;
+  if (id != null && canvas.hasPointerCapture(id)) canvas.releasePointerCapture(id);
+}
+
+function blocked() {
+  return game.paused || game.gameOver || isSettingsOpen();
+}
+
+function aim(col) {
+  if (col === game.hand.col) return;
+  game.hand.col = col;
+  playSfx('move');
+}
+
+function doAction(col = game.hand.col, drag = null) {
+  if (blocked()) return;
+  pending = { col, drag, throwing: !!game.hand.stack.length, remaining: 180 };
+  flushAction(0);
+}
+
+function flushAction(dt) {
+  if (!pending) return;
+  pending.remaining -= dt;
+  if (pending.remaining < 0 || blocked()) {
+    pending = null;
+    return;
+  }
+  if (game.resolving || game.timers.actionCooldown > 0) return;
+  const { col, drag, throwing } = pending;
+  pending = null;
+  if (throwing !== !!game.hand.stack.length) return;
+  const acted = throwing ? launch(col) : grab(col);
+  if (!acted) return;
+  game.timers.actionCooldown = actionCooldownMs(game.level);
+  if (drag) {
+    drag.grabbed = true;
+    if (drag.destination != null) finishTransfer(drag.destination);
   }
 }
 
+// A single drag is one command, even if the release beats the grab cooldown.
+function finishTransfer(col) {
+  if (launch(col)) game.timers.actionCooldown = actionCooldownMs(game.level);
+}
+
+function pointerY(ev) {
+  const rect = canvas.getBoundingClientRect();
+  return (ev.clientY - rect.top) * HEIGHT / rect.height;
+}
+
+function pointerColumn(ev) {
+  const rect = canvas.getBoundingClientRect();
+  const x = (ev.clientX - rect.left) * WIDTH / rect.width;
+  const y = (ev.clientY - rect.top) * HEIGHT / rect.height;
+  if (x < view.originX || x >= view.originX + view.fieldW ||
+      y < view.originY || y >= view.originY + view.fieldH) return null;
+  return Math.floor((x - view.originX) / view.cellSize);
+}
+
+function updatePauseButton() {
+  pauseBtn.classList.toggle('paused', game.paused);
+  pauseBtn.title = game.paused ? 'Resume' : 'Pause';
+  pauseBtn.setAttribute('aria-label', pauseBtn.title);
+}
+
 function togglePause() {
-  if (game.gameOver) return;
+  cancelInput();
+  if (game.gameOver || (document.hidden && game.paused)) return;
+  if (game.paused) help.open = false;
   game.paused = !game.paused;
-  pauseBtn.textContent = game.paused ? 'Resume' : 'Pause';
+  updatePauseButton();
   if (game.paused) {
     game.statusBeforePause = game.status;
     game.status = 'Paused';
@@ -748,64 +464,37 @@ function lowestOccupiedRow() {
   return -1;
 }
 
+function setText(el, value) {
+  const text = String(value);
+  if (el.textContent !== text) el.textContent = text;
+}
+
+const breakPanel = document.getElementById('break-panel');
 function updateHud() {
-  scoreEl.textContent = String(game.score);
-  levelEl.textContent = String(game.level);
-  chainEl.textContent = String(game.lastChain);
-  maxChainEl.textContent = String(game.maxChain);
-  difficultyLabelEl.textContent = String(settings.difficulty);
-  speedLabelEl.textContent = `${descentIntervalMs(game.level, settings.difficulty)} ms`;
-  clearedEl.textContent = String(game.coinsCleared);
-  statusEl.textContent = game.status;
-}
-
-function resetBoard() {
-  for (let r = 0; r < ROWS; r++) {
-    for (let c = 0; c < COLS; c++) game.board[r][c] = CELL_EMPTY;
-  }
-}
-
-function seedInitialRows() {
-  for (let i = 0; i < 2; i++) {
-    const row = generateSpawnRow(1, settings.difficulty);
-    for (let c = 0; c < COLS; c++) {
-      game.board[i][c] = row[c];
-    }
-  }
-}
-
-function resetGameState() {
-  const seed = (Date.now() >>> 0) ^ ((Math.random() * 0xffffffff) >>> 0);
-  game.rng = makeRng(seed);
-  resetBoard();
-  game.hand.col = Math.floor(COLS / 2);
-  game.hand.stack.length = 0;
-  game.score = 0;
-  game.level = 1;
-  game.levelProgress = 0;
-  game.chainsTotal = 0;
-  game.maxChain = 0;
-  game.lastChain = 0;
-  game.coinsCleared = 0;
-  game.paused = false;
-  game.gameOver = false;
-  game.resolving = false;
-  game.resolve = null;
-  game.status = 'Ready.';
-  game.statusBeforePause = 'Ready.';
-  game.timers.descentElapsed = 0;
-  game.timers.actionCooldown = 0;
-  game.timers.dangerCooldown = 0;
-  game.fx.phase = 0;
-  game.fx.pulse = 0;
-  game.fx.banners.length = 0;
-  game.fx.scorePopups.length = 0;
-  pauseBtn.textContent = 'Pause';
-  seedInitialRows();
+  setText(scoreEl, game.score);
+  setText(levelEl, game.level);
+  setText(chainEl, game.lastChain);
+  setText(statusEl, game.status);
+  const stopped = game.paused || game.gameOver;
+  breakPanel.classList.toggle('hidden', !stopped || help.open);
+  if (pauseBtn.disabled !== game.gameOver) pauseBtn.disabled = game.gameOver;
+  if (!stopped) return;
+  setText(maxChainEl, game.maxChain);
+  setText(difficultyLabelEl, settings.difficulty);
+  setText(speedLabelEl, descentIntervalMs(game.level, settings.difficulty) + ' ms');
+  setText(clearedEl, game.coinsCleared);
+  setText(document.getElementById('break-title'), game.gameOver ? 'Game over' : 'Paused');
+  const resume = document.getElementById('resume');
+  if (resume.hidden !== game.gameOver) resume.hidden = game.gameOver;
 }
 
 function newGame() {
-  resetGameState();
+  cancelInput();
+  help.open = false;
+  Object.assign(game, makeGame());
+  game.hand.col = Math.floor(COLS / 2);
+  seedInitialRowsTop(game.board, { rng: game.rng, level: game.level, difficulty: settings.difficulty });
+  updatePauseButton();
   game.status = 'Ready.';
   playSfx('start');
 }
@@ -816,19 +505,17 @@ function playSfx(name, payload) {
 }
 
 function unlockAudio() {
-  if (audioUnlocked) return;
+  if (audioUnlocked || !settings.audioEnabled) return;
   audioUnlocked = true;
   sfx.unlock();
 }
 
 function setupView() {
-  const sidePad = 52;
-  const topPad = 108;
-  const bottomPad = 114;
-  view.cellSize = Math.floor(Math.min((canvas.width - sidePad * 2) / COLS, (canvas.height - topPad - bottomPad) / ROWS_VISIBLE));
+  const topPad = 28;
+  view.cellSize = 60;
   view.fieldW = view.cellSize * COLS;
   view.fieldH = view.cellSize * ROWS_VISIBLE;
-  view.originX = Math.floor((canvas.width - view.fieldW) / 2);
+  view.originX = Math.floor((WIDTH - view.fieldW) / 2);
   view.originY = topPad;
   view.launcherY = view.originY + view.fieldH + 38;
 }
@@ -841,102 +528,29 @@ function gridToPx(r, c) {
   };
 }
 
-function drawCoin(x, y, size, tier) {
-  const s = COIN_STYLE[tier];
-  const r = size * 0.44;
-  const cx = x + size * 0.5;
-  const cy = y + size * 0.5;
-
-  const gOuter = ctx.createRadialGradient(cx - r * 0.2, cy - r * 0.28, r * 0.24, cx, cy, r);
-  gOuter.addColorStop(0, s.hi);
-  gOuter.addColorStop(0.62, s.center);
-  gOuter.addColorStop(1, s.ring);
-  ctx.fillStyle = gOuter;
-  ctx.beginPath();
-  ctx.arc(cx, cy, r, 0, Math.PI * 2);
-  ctx.fill();
-
-  ctx.strokeStyle = s.shadow;
-  ctx.lineWidth = Math.max(1, size * 0.05);
-  ctx.beginPath();
-  ctx.arc(cx, cy, r * 0.95, 0, Math.PI * 2);
-  ctx.stroke();
-
-  ctx.strokeStyle = 'rgba(255,255,255,0.45)';
-  ctx.lineWidth = Math.max(1, size * 0.035);
-  ctx.beginPath();
-  ctx.arc(cx - r * 0.14, cy - r * 0.2, r * 0.66, Math.PI * 1.04, Math.PI * 1.82);
-  ctx.stroke();
-
-  const studs = REQUIRE[tier] === 5 ? 5 : 2;
-  const studR = studs === 5 ? r * 0.095 : r * 0.13;
-  for (let i = 0; i < studs; i++) {
-    const angle = -Math.PI / 2 + (Math.PI * 2 * i) / studs;
-    const sx = cx + Math.cos(angle) * r * 0.77;
-    const sy = cy + Math.sin(angle) * r * 0.77;
-    ctx.fillStyle = 'rgba(255,255,255,0.52)';
-    ctx.beginPath();
-    ctx.arc(sx, sy, studR, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = 'rgba(0,0,0,0.18)';
-    ctx.beginPath();
-    ctx.arc(sx + studR * 0.2, sy + studR * 0.25, studR * 0.6, 0, Math.PI * 2);
-    ctx.fill();
-  }
-
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.font = `700 ${Math.floor(size * 0.35)}px "Trebuchet MS", "Segoe UI", sans-serif`;
-  const numeralTable = settings.numeralMode === 'arabic' ? ARABIC_NUMERALS : ROMAN_NUMERALS;
-  const numeral = numeralTable[tier];
-  ctx.fillStyle = 'rgba(0,0,0,0.52)';
-  ctx.fillText(numeral, cx + 1.4, cy + 1.8);
-  ctx.fillStyle = 'rgba(255,255,255,0.7)';
-  ctx.fillText(numeral, cx - 0.9, cy - 0.8);
-  ctx.strokeStyle = s.text;
-  ctx.lineWidth = Math.max(1, size * 0.03);
-  ctx.strokeText(numeral, cx, cy);
+function sprite(cell) {
+  return isCoin(cell) ? coinSprite(tierOf(cell), numerals()[tierOf(cell)]) : gemSprite(cell === CELL_PLUS);
 }
 
-function drawGem(x, y, size, isPlus) {
-  const cx = x + size * 0.5;
-  const cy = y + size * 0.5;
-  const hue = isPlus ? '80,170,255' : '255,96,96';
-  const g = ctx.createRadialGradient(cx - size * 0.12, cy - size * 0.2, size * 0.05, cx, cy, size * 0.44);
-  g.addColorStop(0, `rgba(${hue},0.85)`);
-  g.addColorStop(0.56, `rgba(${hue},0.4)`);
-  g.addColorStop(1, `rgba(${hue},0.12)`);
+function numerals() {
+  return settings.numeralMode === 'arabic' ? ARABIC_NUMERALS : ROMAN_NUMERALS;
+}
 
-  ctx.fillStyle = g;
-  ctx.beginPath();
-  ctx.moveTo(cx, cy - size * 0.42);
-  ctx.lineTo(cx + size * 0.36, cy);
-  ctx.lineTo(cx, cy + size * 0.42);
-  ctx.lineTo(cx - size * 0.36, cy);
-  ctx.closePath();
-  ctx.fill();
-  ctx.strokeStyle = isPlus ? 'rgba(160,220,255,0.85)' : 'rgba(255,170,170,0.85)';
-  ctx.lineWidth = Math.max(1, size * 0.04);
-  ctx.stroke();
-
-  ctx.strokeStyle = 'rgba(255,255,255,0.52)';
-  ctx.beginPath();
-  ctx.moveTo(cx - size * 0.12, cy - size * 0.18);
-  ctx.lineTo(cx + size * 0.18, cy - size * 0.26);
-  ctx.stroke();
-
-  ctx.fillStyle = 'rgba(255,255,255,0.96)';
-  ctx.font = `700 ${Math.floor(size * 0.42)}px "Trebuchet MS", "Segoe UI", sans-serif`;
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillText(isPlus ? '+' : '-', cx, cy + 1);
+function renderGuide() {
+  const guide = document.getElementById('exchange-guide');
+  const values = numerals();
+  guide.replaceChildren(...values.map((value, tier) => {
+    const row = document.createElement('div');
+    const icon = coinSprite(tier, value).cloneNode();
+    icon.getContext('2d').drawImage(coinSprite(tier, value), 0, 0);
+    row.append(icon, REQUIRE[tier] + ' \u00d7 ' + value + ' \u2192 ' + (values[tier + 1] ?? 'Clear'));
+    return row;
+  }));
 }
 
 function drawCell(r, c, cell) {
-  const p = gridToPx(r, c);
-  if (cell === CELL_PLUS) drawGem(p.x, p.y, view.cellSize, true);
-  else if (cell === CELL_MINUS) drawGem(p.x, p.y, view.cellSize, false);
-  else if (isCoin(cell)) drawCoin(p.x, p.y, view.cellSize, tierOf(cell));
+  const { x, y } = gridToPx(r, c);
+  ctx.drawImage(sprite(cell), x, y, view.cellSize, view.cellSize);
 }
 
 function drawResolveAnimations() {
@@ -948,10 +562,7 @@ function drawResolveAnimations() {
     const ease = 1 - (1 - t) * (1 - t);
     for (const m of anim.moves) {
       const rr = m.fromR + (m.toR - m.fromR) * ease;
-      const p = gridToPx(rr, m.c);
-      if (m.cell === CELL_PLUS) drawGem(p.x, p.y, view.cellSize, true);
-      else if (m.cell === CELL_MINUS) drawGem(p.x, p.y, view.cellSize, false);
-      else if (isCoin(m.cell)) drawCoin(p.x, p.y, view.cellSize, tierOf(m.cell));
+      drawCell(rr, m.c, m.cell);
     }
     return;
   }
@@ -962,16 +573,20 @@ function drawResolveAnimations() {
       const x = f.fromX + (f.toX - f.fromX) * ease - view.cellSize * 0.5;
       const y = f.fromY + (f.toY - f.fromY) * ease - view.cellSize * 0.5;
       ctx.globalAlpha = 1 - t * 0.9;
-      if (f.cell === CELL_PLUS) drawGem(x, y, view.cellSize, true);
-      else if (f.cell === CELL_MINUS) drawGem(x, y, view.cellSize, false);
-      else if (isCoin(f.cell)) drawCoin(x, y, view.cellSize, tierOf(f.cell));
+      ctx.drawImage(sprite(f.cell), x, y, view.cellSize, view.cellSize);
       ctx.globalAlpha = 1;
     }
     for (const p of anim.particles) {
       ctx.globalAlpha = Math.max(0, p.life);
-      ctx.fillStyle = 'rgba(253,230,138,0.9)';
+      const r = 1 + p.life * 4;
+      ctx.fillStyle = '#fff2ac';
       ctx.beginPath();
-      ctx.arc(p.x, p.y, 2.2, 0, Math.PI * 2);
+      ctx.moveTo(p.x, p.y - r * 1.4);
+      for (let i = 1; i < 8; i++) {
+        const angle = i * Math.PI / 4 - Math.PI / 2;
+        const length = i % 2 ? r * 0.32 : r;
+        ctx.lineTo(p.x + Math.cos(angle) * length, p.y + Math.sin(angle) * length * 1.4);
+      }
       ctx.fill();
       ctx.globalAlpha = 1;
     }
@@ -979,132 +594,181 @@ function drawResolveAnimations() {
 }
 
 function drawBackground() {
-  const g = ctx.createLinearGradient(0, 0, 0, canvas.height);
-  g.addColorStop(0, '#081b31');
-  g.addColorStop(0.48, '#0d2f44');
-  g.addColorStop(1, '#0a1f2e');
-  ctx.fillStyle = g;
-  ctx.fillRect(0, 0, canvas.width, canvas.height);
-
-  const pulse = 0.5 + Math.sin(game.fx.phase * 0.7) * 0.5;
-  ctx.fillStyle = `rgba(56,189,248,${0.04 + pulse * 0.03})`;
+  const brass = ctx.createLinearGradient(0, 0, WIDTH, HEIGHT);
+  ['#fff1b2','#c9974d','#805632','#f9d88f','#865836'].forEach((color, i) => brass.addColorStop(i / 4, color));
+  ctx.fillStyle = '#102536';
+  ctx.fillRect(0, 0, WIDTH, HEIGHT);
+  ctx.strokeStyle = brass;
+  ctx.lineWidth = 1.5;
   ctx.beginPath();
-  ctx.ellipse(canvas.width * 0.5, canvas.height * 0.8, canvas.width * 0.46, canvas.height * 0.28, 0, 0, Math.PI * 2);
-  ctx.fill();
+  ctx.roundRect(2, 2, WIDTH - 4, HEIGHT - 4, 12);
+  ctx.stroke();
+  ctx.strokeRect(view.originX - 3, view.originY - 3, view.fieldW + 6, view.fieldH + 6);
+  for (const x of [6, WIDTH - 6]) {
+    for (const y of [58, HEIGHT / 2, HEIGHT - 94]) {
+      ctx.fillStyle = brass;
+      ctx.beginPath();
+      ctx.moveTo(x, y - 11);
+      ctx.lineTo(x + 2.5, y);
+      ctx.lineTo(x, y + 11);
+      ctx.lineTo(x - 2.5, y);
+      ctx.fill();
+    }
+  }
 }
 
 function drawField() {
-  const x = view.originX;
-  const y = view.originY;
-  const w = view.fieldW;
-  const h = view.fieldH;
-
-  ctx.fillStyle = 'rgba(3,10,20,0.78)';
-  ctx.fillRect(x - 8, y - 8, w + 16, h + 16);
-
+  const {originX: x, originY: y, fieldW: w, fieldH: h, cellSize: step} = view;
   const g = ctx.createLinearGradient(x, y, x, y + h);
-  g.addColorStop(0, 'rgba(12,36,52,0.95)');
-  g.addColorStop(1, 'rgba(7,17,29,0.96)');
+  g.addColorStop(0, '#071626');
+  g.addColorStop(0.5, '#0e2b38');
+  g.addColorStop(1, '#071729');
   ctx.fillStyle = g;
   ctx.fillRect(x, y, w, h);
-
-  ctx.strokeStyle = 'rgba(148, 197, 241, 0.38)';
-  ctx.lineWidth = 2;
-  ctx.strokeRect(x, y, w, h);
-
-  ctx.strokeStyle = 'rgba(255,255,255,0.06)';
+  ctx.fillStyle = '#82ddde08';
+  for (let c = 0; c < COLS; c += 2) ctx.fillRect(x + c * step, y, step, h);
+  ctx.strokeStyle = '#83d2d51a';
   ctx.lineWidth = 1;
+  ctx.beginPath();
   for (let c = 1; c < COLS; c++) {
-    const gx = x + c * view.cellSize;
-    ctx.beginPath();
-    ctx.moveTo(gx, y);
-    ctx.lineTo(gx, y + h);
-    ctx.stroke();
+    ctx.moveTo(x + c * step, y);
+    ctx.lineTo(x + c * step, y + h);
   }
   for (let r = 1; r < ROWS_VISIBLE; r++) {
-    const gy = y + r * view.cellSize;
-    ctx.beginPath();
-    ctx.moveTo(x, gy);
-    ctx.lineTo(x + w, gy);
-    ctx.stroke();
+    ctx.moveTo(x, y + r * step);
+    ctx.lineTo(x + w, y + r * step);
+  }
+  ctx.stroke();
+  ctx.fillStyle = '#b8edf439';
+  for (let c = 1; c < COLS; c++) {
+    for (let r = 1; r < ROWS_VISIBLE; r++) {
+      ctx.fillRect(x + c * step - 1.5, y + r * step - 1.5, 3, 3);
+    }
   }
 }
 
 function drawColumnHighlight() {
   const x = view.originX + game.hand.col * view.cellSize;
-  ctx.fillStyle = 'rgba(56,189,248,0.14)';
+  const pulse = Math.sin(game.fx.phase * 3) * 0.025;
+  ctx.fillStyle = 'rgba(48,225,218,' + (0.13 + pulse) + ')';
   ctx.fillRect(x, view.originY, view.cellSize, view.fieldH);
-  ctx.strokeStyle = 'rgba(125,211,252,0.38)';
+  ctx.strokeStyle = '#5bf4db70';
   ctx.lineWidth = 1.5;
   ctx.strokeRect(x + 1, view.originY + 1, view.cellSize - 2, view.fieldH - 2);
 
-  if (game.hand.stack.length > 0) {
-    const height = countOccupied(game.hand.col);
-    const startRow = height;
-    if (startRow + game.hand.stack.length <= ROWS) {
-      for (let i = 0; i < game.hand.stack.length; i++) {
-        const r = startRow + i;
-        if (r < VISIBLE_START) continue;
-        const p = gridToPx(r, game.hand.col);
-        ctx.fillStyle = 'rgba(147,197,253,0.11)';
-        ctx.fillRect(p.x + 4, p.y + 4, view.cellSize - 8, view.cellSize - 8);
-      }
-    }
+  const remaining = 1 - game.timers.descentElapsed / descentIntervalMs(game.level, settings.difficulty);
+  ctx.fillStyle = '#284057';
+  ctx.fillRect(view.originX, 11, view.fieldW, 7);
+  ctx.fillStyle = remaining < 0.22 ? '#ff796e' : remaining < 0.5 ? '#ffd468' : '#64e7c4';
+  ctx.fillRect(view.originX, 11, view.fieldW * clamp(remaining, 0, 1), 7);
+  ctx.fillStyle = '#102536';
+  for (let x = 12; x < view.fieldW; x += 12) ctx.fillRect(view.originX + x, 11, 2, 7);
+  if (lowestOccupiedRow() >= ROWS - 2) {
+    ctx.strokeStyle = '#ff796e';
+    ctx.strokeRect(view.originX, gridToPx(ROWS - 2, 0).y, view.fieldW, view.cellSize * 2);
   }
+}
+
+function outline(r, c, color, fill = false) {
+  const { x, y } = gridToPx(r, c);
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 2.5;
+  ctx.beginPath();
+  ctx.roundRect(x + 1.5, y + 1.5, view.cellSize - 3, view.cellSize - 3, 15);
+  if (fill) {
+    ctx.fillStyle = color + '38';
+    ctx.fill();
+  }
+  ctx.save();
+  ctx.shadowColor = color;
+  ctx.shadowBlur = 6;
+  ctx.stroke();
+  ctx.restore();
+}
+
+function drawTarget() {
+  if (game.resolving) return '';
+  const { col, stack } = game.hand;
+  if (!stack.length) {
+    const bottom = findBottomOccupiedRow(game.board, col);
+    if (bottom < 0) return '';
+    for (let r = bottom; r >= 0 && game.board[r][col] === game.board[bottom][col]; r--) {
+      outline(r, col, '#88dfff');
+    }
+    return '';
+  }
+  // While holding a stack only descent can change the board.
+  if (game.preview?.col !== col) {
+    game.preview = { col, shot: previewThrow(game.board, stack, col) };
+  }
+  const { shot } = game.preview;
+  if (shot.overflow) {
+    for (let r = 0; r < ROWS; r++) outline(r, col, '#ff766f', true);
+    return 'Overflow!';
+  }
+  const group = shot.matches.length > 0;
+  for (const [r, c] of shot.matches) outline(r, c, '#64e7a0');
+  for (const [r, c] of shot.placed) outline(r, c, group ? '#64e7a0' : '#95cbff', true);
+  return group ? 'Match!' : '';
 }
 
 function drawHandAndLauncher() {
-  const cx = view.originX + game.hand.col * view.cellSize + view.cellSize * 0.5;
+  const label = drawTarget();
+  const { stack, col } = game.hand;
+  const cx = view.originX + (col + 0.5) * view.cellSize;
   const by = view.launcherY;
-
-  ctx.fillStyle = 'rgba(15,30,45,0.92)';
+  ctx.fillStyle = '#061626';
   ctx.beginPath();
-  ctx.roundRect(cx - view.cellSize * 0.58, by - view.cellSize * 0.24, view.cellSize * 1.16, view.cellSize * 0.5, 10);
+  ctx.roundRect(14, by - 13, WIDTH - 28, 37, 8);
   ctx.fill();
-  ctx.strokeStyle = 'rgba(190,232,255,0.5)';
-  ctx.lineWidth = 1.5;
-  ctx.stroke();
-
-  ctx.fillStyle = 'rgba(148,223,255,0.38)';
+  ctx.fillStyle = label === 'Overflow!' ? '#ff766f' : '#83ffdf';
   ctx.beginPath();
-  ctx.moveTo(cx - 8, by - view.cellSize * 0.22);
-  ctx.lineTo(cx + 8, by - view.cellSize * 0.22);
-  ctx.lineTo(cx, by - view.cellSize * 0.38);
-  ctx.closePath();
+  ctx.moveTo(cx, by - 31);
+  ctx.lineTo(cx - 9, by - 20);
+  ctx.lineTo(cx + 9, by - 20);
   ctx.fill();
-
-  const step = Math.max(14, view.cellSize * 0.58);
-  for (let i = 0; i < game.hand.stack.length; i++) {
-    const cell = game.hand.stack[i];
-    const x = cx - view.cellSize * 0.5;
-    const y = by - view.cellSize * 0.54 - i * step;
-    if (cell === CELL_PLUS) drawGem(x, y, view.cellSize, true);
-    else if (cell === CELL_MINUS) drawGem(x, y, view.cellSize, false);
-    else drawCoin(x, y, view.cellSize, tierOf(cell));
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.font = 'bold 19px "Segoe UI", sans-serif';
+  if (!stack.length) {
+    ctx.fillText(game.resolving ? 'Resolving' : 'Tap or drag a stack', WIDTH / 2, by + 4);
+    return;
+  }
+  const cell = stack[0];
+  const value = isCoin(cell) ? numerals()[tierOf(cell)] : cell === CELL_PLUS ? '+' : '-';
+  const held = value + ' \u00d7 ' + stack.length;
+  ctx.drawImage(sprite(cell), 22, by - 12, 35, 35);
+  ctx.fillText('Held  ' + held + (label ? '    ' + label : ''), WIDTH / 2, by + 4);
+  if (gesture && gesture.y != null) {
+    const y = Math.max(30, gesture.y - 84);
+    const x = clamp(cx, 56, WIDTH - 56);
+    ctx.fillStyle = '#071423ed';
+    ctx.beginPath();
+    ctx.roundRect(x - 51, y - 18, 102, 36, 12);
+    ctx.fill();
+    ctx.fillStyle = '#fff';
+    ctx.fillText(held, x, y);
   }
 }
 
+function drawTransfer() {
+  const motion = game.fx.transfer;
+  if (!motion) return;
+  const t = Math.min(1, motion.elapsed / motion.duration);
+  // Keep frequent transfers close to the stack, away from the rest of the column.
+  const fade = motion.grab ? 1 - t : t;
+  const offset = 0.45 * (1 - fade) ** 2;
+  ctx.save();
+  ctx.globalAlpha = fade;
+  drawCell(motion.row + offset, motion.col, motion.cell);
+  ctx.restore();
+}
+
 function drawTextOverlay() {
-  ctx.fillStyle = 'rgba(255,255,255,0.85)';
-  ctx.font = '700 19px "Trebuchet MS", "Segoe UI", sans-serif';
-  ctx.textAlign = 'left';
-  ctx.textBaseline = 'middle';
-  ctx.fillText(`Lvl ${game.level}`, 20, 34);
-  ctx.fillText(`Score ${game.score}`, 20, 62);
-
-  ctx.textAlign = 'right';
-  ctx.fillText(`Diff ${settings.difficulty}`, canvas.width - 20, 34);
-  ctx.fillText(`Chain ${game.lastChain}`, canvas.width - 20, 62);
-
   if (game.paused || game.gameOver) {
-    ctx.fillStyle = 'rgba(0,0,0,0.45)';
-    ctx.fillRect(view.originX, view.originY, view.fieldW, view.fieldH);
-    ctx.fillStyle = '#f8fafc';
-    ctx.textAlign = 'center';
-    ctx.font = '700 44px "Trebuchet MS", "Segoe UI", sans-serif';
-    ctx.fillText(game.gameOver ? 'GAME OVER' : 'PAUSED', canvas.width * 0.5, canvas.height * 0.46);
-    ctx.font = '700 18px "Trebuchet MS", "Segoe UI", sans-serif';
-    ctx.fillText('Press R to restart', canvas.width * 0.5, canvas.height * 0.52);
+    ctx.fillStyle = 'rgba(0,0,0,0.58)';
+    ctx.fillRect(0, 0, WIDTH, HEIGHT);
+    return;
   }
 
   for (const b of game.fx.banners) {
@@ -1116,9 +780,9 @@ function drawTextOverlay() {
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.font = '900 30px "Trebuchet MS", "Segoe UI", sans-serif';
-    const y = view.originY - 20 + (1 - t) * 14;
-    ctx.strokeText(b.text, canvas.width * 0.5, y);
-    ctx.fillText(b.text, canvas.width * 0.5, y);
+    const y = view.originY + 16 + (1 - t) * 14;
+    ctx.strokeText(b.text, WIDTH * 0.5, y);
+    ctx.fillText(b.text, WIDTH * 0.5, y);
     ctx.globalAlpha = 1;
   }
 
@@ -1145,6 +809,8 @@ function draw() {
   const animTargets = anim?.kind === 'gravity' ? anim.targetSet : anim?.kind === 'match' ? anim.hideSet : null;
   for (let r = VISIBLE_START; r < ROWS; r++) {
     for (let c = 0; c < COLS; c++) {
+      const motion = game.fx.transfer;
+      if (motion && !motion.grab && motion.row === r && motion.col === c) continue;
       if (animTargets && animTargets.has(cellKey(r, c))) continue;
       const cell = game.board[r][c];
       if (cell !== CELL_EMPTY) drawCell(r, c, cell);
@@ -1152,11 +818,21 @@ function draw() {
   }
   drawResolveAnimations();
   drawHandAndLauncher();
+  drawTransfer();
   drawTextOverlay();
 }
 
 function stepGame(dt) {
+  if (blocked()) return;
   if (game.timers.actionCooldown > 0) game.timers.actionCooldown -= dt;
+  const motion = game.fx.transfer;
+  if (motion) {
+    motion.elapsed += dt;
+    if (motion.elapsed >= motion.duration) {
+      if (!motion.grab) playSfx('land');
+      game.fx.transfer = null;
+    }
+  }
   game.fx.phase += dt / 1000;
   game.fx.pulse = Math.max(0, game.fx.pulse - dt / 260);
   for (let i = game.fx.banners.length - 1; i >= 0; i--) {
@@ -1171,12 +847,9 @@ function stepGame(dt) {
     if (sp.life <= 0) game.fx.scorePopups.splice(i, 1);
   }
 
-  if (game.paused || game.gameOver || isSettingsOpen()) return;
+  flushAction(dt);
+  if (game.gameOver) return;
   if (game.resolving) {
-    if (!game.resolve) {
-      game.resolving = false;
-      return;
-    }
     if (game.resolve.anim) {
       const anim = game.resolve.anim;
       anim.elapsed += dt;
@@ -1212,8 +885,8 @@ function stepGame(dt) {
   let interval = descentIntervalMs(game.level, settings.difficulty);
   while (game.timers.descentElapsed >= interval) {
     game.timers.descentElapsed -= interval;
-    descentStep();
-    if (game.gameOver) break;
+    advanceRow();
+    if (game.gameOver) return;
     interval = descentIntervalMs(game.level, settings.difficulty);
   }
 
@@ -1229,8 +902,13 @@ function stepGame(dt) {
 function loop() {
   let last = performance.now();
   let acc = 0;
+  document.addEventListener('visibilitychange', () => {
+    last = performance.now();
+    acc = 0;
+    if (document.hidden && !game.paused && !game.gameOver) togglePause();
+  });
   function frame(now) {
-    acc += now - last;
+    acc += clamp(now - last, 0, 100);
     last = now;
     while (acc >= FIXED_DT) {
       stepGame(FIXED_DT);
@@ -1252,6 +930,15 @@ function handleKeyDown(ev) {
     }
     return;
   }
+  if (ev.altKey || ev.metaKey || ev.ctrlKey) return;
+  if (ev.target.closest?.('input, select, textarea, [contenteditable]')) return;
+  if (ev.target.closest?.('button, summary') && (key === ' ' || key === 'enter')) return;
+  if (ev.repeat && !['arrowleft', 'arrowright', 'a', 'd'].includes(key)) {
+    if (key === ' ') ev.preventDefault();
+    return;
+  }
+  unlockAudio();
+  if (gesture && ['arrowleft', 'arrowright', 'a', 'd'].includes(key)) return;
   if (key === 'arrowleft' || key === 'a') {
     game.hand.col = Math.max(0, game.hand.col - 1);
     playSfx('move');
@@ -1261,7 +948,7 @@ function handleKeyDown(ev) {
     playSfx('move');
     ev.preventDefault();
   } else if (key === ' ' || key === 'z' || key === 'enter') {
-    doAction();
+    if (!gesture) doAction();
     ev.preventDefault();
   } else if (key === 'p') {
     togglePause();
@@ -1273,67 +960,81 @@ function handleKeyDown(ev) {
     settings.audioEnabled = !settings.audioEnabled;
     saveSettings(settings);
     sfx.setEnabled(settings.audioEnabled);
+    unlockAudio();
     syncSettingsUI(settings);
     ev.preventDefault();
   }
 }
 
-canvas.addEventListener('mousemove', (ev) => setColumnFromClientX(ev.clientX));
 canvas.addEventListener('pointerdown', (ev) => {
-  unlockAudio();
-  setColumnFromClientX(ev.clientX);
-  doAction();
+  if (blocked() || gesture || !ev.isPrimary || ev.button !== 0) return;
+  canvas.focus({ preventScroll: true });
+  const col = pointerColumn(ev);
+  if (col == null) return;
+  canvas.setPointerCapture(ev.pointerId);
+  aim(col);
+  gesture = { id: ev.pointerId, y: pointerY(ev), source: col, holding: !!game.hand.stack.length };
+  if (!gesture.holding) doAction(col, gesture);
 });
-canvas.addEventListener(
-  'touchstart',
-  (ev) => {
-    ev.preventDefault();
-    const t = ev.changedTouches[0];
-    if (!t) return;
-    unlockAudio();
-    setColumnFromClientX(t.clientX);
-    doAction();
-  },
-  { passive: false }
-);
-canvas.addEventListener(
-  'touchmove',
-  (ev) => {
-    ev.preventDefault();
-    const t = ev.changedTouches[0];
-    if (!t) return;
-    setColumnFromClientX(t.clientX);
-  },
-  { passive: false }
-);
+
+canvas.addEventListener('pointermove', (ev) => {
+  if (blocked() || (gesture ? gesture.id !== ev.pointerId : ev.pointerType !== 'mouse')) return;
+  const col = pointerColumn(ev);
+  if (gesture) gesture.y = pointerY(ev);
+  if (col != null) aim(col);
+});
+
+canvas.addEventListener('pointerup', (ev) => {
+  if (gesture?.id !== ev.pointerId) return;
+  const drag = gesture;
+  gesture = null;
+  const col = pointerColumn(ev);
+  if (col == null || blocked()) {
+    if (pending?.drag === drag) pending = null;
+    return;
+  }
+  aim(col);
+  if (drag.holding) doAction(col);
+  else if (col !== drag.source) {
+    if (drag.grabbed) finishTransfer(col);
+    else drag.destination = col;
+  }
+});
+
+for (const event of ['pointercancel', 'lostpointercapture']) {
+  canvas.addEventListener(event, (ev) => {
+    if (gesture?.id === ev.pointerId) cancelInput();
+  });
+}
 
 document.addEventListener('keydown', handleKeyDown, { passive: false });
 document.addEventListener('pointerdown', unlockAudio, { once: true });
+document.getElementById('resume').addEventListener('click', togglePause);
+const help = document.querySelector('details');
+help.addEventListener('toggle', () => {
+  if (help.open && !blocked()) togglePause();
+});
 newBtn.addEventListener('click', () => newGame());
 pauseBtn.addEventListener('click', () => togglePause());
 settingsToggle.addEventListener('click', () => openSettings());
 settingsClose.addEventListener('click', () => closeSettings());
 settingsCancel.addEventListener('click', () => closeSettings());
+difficultyInput.addEventListener('input', () => {
+  settingsApply.textContent = Number(difficultyInput.value) === settings.difficulty ? 'Apply' : 'Apply & restart';
+});
 settingsApply.addEventListener('click', () => {
+  if (!difficultyInput.reportValidity()) return;
   applySettingsFromUI();
   closeSettings();
 });
+settingsModal.addEventListener('close', () => settingsToggle.setAttribute('aria-expanded', 'false'));
 settingsModal.addEventListener('click', (ev) => {
   if (ev.target === settingsModal) closeSettings();
 });
 
+renderGuide();
 setupView();
 syncSettingsUI(settings);
 sfx.setEnabled(settings.audioEnabled);
-initGameShell({
-  shellEl: '.cascade-wrap',
-  surfaceEl: '#cascade-surface',
-  canvasEl: canvas,
-  baseWidth: canvas.width,
-  baseHeight: canvas.height,
-  mode: 'fractional',
-  fit: 'css',
-  onResize: setupView,
-});
 newGame();
 loop();

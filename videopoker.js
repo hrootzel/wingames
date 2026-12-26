@@ -1,8 +1,10 @@
-// Video Poker (9-6 Jacks or Better), plain JS + emoji/unicode cards.
+// Video Poker (9-6 Jacks or Better).
 
+import { bindCardSettings } from './card_settings.js';
 import { SfxEngine } from './sfx_engine.js';
 import { BANK_VIDEO_POKER } from './card_sfx_banks.js';
-import { CardRenderer, SUITS } from './card_renderer.js';
+import { CardLayout } from './card_layout.js';
+import { createGameCardRenderer, SUITS } from './card_renderer.js';
 
 const BET = 5;
 const PAY_TABLE = [
@@ -31,10 +33,14 @@ const dealBtn = document.getElementById('deal');
 const newGameBtn = document.getElementById('new-game');
 
 const sfx = new SfxEngine({ master: 0.6 });
-const cardRenderer = new CardRenderer();
+const cardRenderer = createGameCardRenderer(renderCards);
 let audioUnlocked = false;
 
 cardRenderer.applyRowClasses(cardsEl);
+new CardLayout({ maxScale: 1 }).init({
+  constraints: [{ columns: 5, element: cardsEl }],
+  observeElements: [cardsEl],
+});
 
 let state = initialState();
 const paytableRowEls = new Map();
@@ -326,6 +332,7 @@ function render() {
 }
 
 function attachEvents() {
+  bindCardSettings();
   dealBtn.addEventListener('click', () => {
     if (state.roundEnded) {
       dealNewHand();

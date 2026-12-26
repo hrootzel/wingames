@@ -1,3 +1,4 @@
+import { initFallingControls } from './falling_controls.js';
 import { SfxEngine } from './sfx_engine.js';
 import { BANK_PLOPPLOP } from './sfx_bank_plop_plop.js';
 import { createPlopPlopSprite } from './plop_plop_sprite.js';
@@ -160,6 +161,7 @@ function isSettingsOpen() {
 }
 
 function openSettings() {
+  controls.clear();
   syncSettingsUI(settings);
   settingsModal.classList.remove('hidden');
   settingsToggle.setAttribute('aria-expanded', 'true');
@@ -426,7 +428,7 @@ function spawnPair() {
   game.nextSpec2 = rollPairSpec(game.rng);
   if (!canPlace(game.active, game.active.axisRow, game.active.axisCol, game.active.orient)) {
     game.state = GameState.GAME_OVER;
-    game.status = 'Game over. Press R to restart.';
+    game.status = 'Game over. Select New Game or press R.';
     sfx.play(BANK_PLOPPLOP, 'gameOver');
     return;
   }
@@ -865,7 +867,7 @@ function stepGame(dt) {
     game.input.clearPressed();
     return;
   }
-  if (game.paused) {
+  if (game.paused || isSettingsOpen()) {
     game.input.clearPressed();
     return;
   }
@@ -1395,6 +1397,7 @@ function draw(alpha) {
 }
 
 function togglePause() {
+  controls.clear();
   if (game.state === GameState.GAME_OVER) return;
   const next = !game.paused;
   if (next) {
@@ -1407,94 +1410,10 @@ function togglePause() {
   pauseBtn.textContent = game.paused ? 'Resume' : 'Pause';
 }
 
-function handleKeyDown(ev) {
-  const tag = ev.target && ev.target.tagName;
-  if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return;
-  if (ev.key === 'ArrowDown' || ev.key === 'Down') ev.preventDefault();
-  if (isSettingsOpen()) return;
-  const key = ev.key.toLowerCase();
-  if (ev.repeat) {
-    if (key === 'arrowdown') {
-      ev.preventDefault();
-    }
-    return;
-  }
-  unlockAudio();
-  if (key === 'arrowleft' || key === 'a') {
-    if (!game.input.held.left) {
-      game.input.held.left = true;
-      if (tryMove(0, -1)) {
-        sfx.play(BANK_PLOPPLOP, 'move');
-      }
-      game.repeat.left = -DAS;
-    }
-    ev.preventDefault();
-    return;
-  }
-  if (key === 'arrowright' || key === 'd') {
-    if (!game.input.held.right) {
-      game.input.held.right = true;
-      if (tryMove(0, 1)) {
-        sfx.play(BANK_PLOPPLOP, 'move');
-      }
-      game.repeat.right = -DAS;
-    }
-    ev.preventDefault();
-    return;
-  }
-  if (key === 'arrowdown' || key === 's') {
-    game.input.held.down = true;
-    ev.preventDefault();
-    return;
-  }
-  if (key === 'arrowup' || key === 'x') {
-    game.input.pressed.rotCW = true;
-    ev.preventDefault();
-    return;
-  }
-  if (key === 'z' || key === 'q') {
-    game.input.pressed.rotCCW = true;
-    ev.preventDefault();
-    return;
-  }
-  if (key === ' ') {
-    game.input.pressed.hardDrop = true;
-    ev.preventDefault();
-    return;
-  }
-  if (key === 'p') {
-    togglePause();
-    ev.preventDefault();
-    return;
-  }
-  if (key === 'r') {
-    newGame();
-    ev.preventDefault();
-  }
-}
-
 function unlockAudio() {
   if (audioUnlocked) return;
   audioUnlocked = true;
   sfx.unlock();
-}
-
-function handleKeyUp(ev) {
-  const key = ev.key.toLowerCase();
-  if (key === 'arrowleft' || key === 'a') {
-    game.input.held.left = false;
-    game.repeat.left = -DAS;
-    ev.preventDefault();
-  }
-  if (key === 'arrowright' || key === 'd') {
-    game.input.held.right = false;
-    game.repeat.right = -DAS;
-    ev.preventDefault();
-  }
-  if (key === 'arrowdown' || key === 's') {
-    game.input.held.down = false;
-    ev.preventDefault();
-  }
 }
 
 function resetGameState() {
@@ -1536,6 +1455,7 @@ function resetGameState() {
 }
 
 function newGame() {
+  controls.clear();
   resetGameState();
   pauseBtn.textContent = 'Pause';
 }
@@ -1544,10 +1464,11 @@ function loop() {
   let last = performance.now();
   let acc = 0;
   function frame(now) {
-    acc += now - last;
+    acc += Math.min(100, now - last);
     last = now;
     while (acc >= FIXED_DT) {
       stepGame(FIXED_DT);
+      controls.update();
       acc -= FIXED_DT;
     }
     draw(acc / FIXED_DT);
@@ -1556,8 +1477,21 @@ function loop() {
   requestAnimationFrame(frame);
 }
 
-document.addEventListener('keydown', handleKeyDown, { passive: false });
-document.addEventListener('keyup', handleKeyUp);
+const controls = initFallingControls({
+  canvas, game, view, GameState, togglePause, newGame, unlockAudio,
+  isSettingsOpen,
+  clockwise: 'rotCW',
+  counterclockwise: 'rotCCW',
+  move(dc) {
+    if (!tryMove(0, dc)) return false;
+    sfx.play(BANK_PLOPPLOP, 'move');
+    return true;
+  },
+  resetRepeat(direction) {
+    game.repeat[direction] = -DAS;
+  },
+});
+
 newBtn.addEventListener('click', () => newGame());
 pauseBtn.addEventListener('click', () => togglePause());
 settingsToggle.addEventListener('click', () => openSettings());

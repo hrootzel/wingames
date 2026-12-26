@@ -1,8 +1,10 @@
 // Blackjack, M.D. - Unicode cards, multiple options, and basic-strategy hints.
 
+import { bindCardSettings } from './card_settings.js';
 import { SfxEngine } from './sfx_engine.js';
 import { BANK_BLACKJACK } from './card_sfx_banks.js';
-import { CardRenderer, SUITS } from './card_renderer.js';
+import { CardLayout } from './card_layout.js';
+import { createGameCardRenderer, SUITS } from './card_renderer.js';
 const ACTIONS = { STAND: 'stand', HIT: 'hit', DOUBLE: 'double', SPLIT: 'split', SURRENDER: 'surrender' };
 
 const dealerEl = document.getElementById('dealer-hand');
@@ -22,9 +24,6 @@ const surrenderBtn = document.getElementById('surrender');
 const hintBtn = document.getElementById('hint');
 const newRoundBtn = document.getElementById('new-round');
 
-const optionsBtn = document.getElementById('options');
-const optionsModal = document.getElementById('options-modal');
-const optionsCloseBtn = document.getElementById('options-close');
 
 const decksSelect = document.getElementById('decks');
 const optEuropean = document.getElementById('opt-european');
@@ -34,12 +33,16 @@ const optDoubleAny = document.getElementById('opt-double-any');
 const optHitSoft17 = document.getElementById('opt-hit-soft17');
 
 const sfx = new SfxEngine({ master: 0.6 });
-const cardRenderer = new CardRenderer();
+const cardRenderer = createGameCardRenderer(renderHands);
 let audioUnlocked = false;
 
 let state;
 
 cardRenderer.applyRowClasses(dealerEl, { scroll: true });
+new CardLayout().init({
+  constraints: [{ columns: 5, element: dealerEl }],
+  observeElements: [dealerEl],
+});
 
 function shuffle(deck) {
   for (let i = deck.length - 1; i > 0; i--) {
@@ -806,25 +809,6 @@ function unlockAudio() {
   sfx.unlock();
 }
 
-function openModal(modalEl) {
-  if (!modalEl) return;
-  modalEl.classList.remove('hidden');
-}
-
-function closeModal(modalEl) {
-  if (!modalEl) return;
-  modalEl.classList.add('hidden');
-}
-
-function syncOptionsForm() {
-  decksSelect.value = String(state.options.decks);
-  optEuropean.checked = state.options.europeanNoHoleCard;
-  optSurrender.checked = state.options.allowSurrender;
-  optDAS.checked = state.options.allowDAS;
-  optDoubleAny.checked = state.options.doubleAny;
-  optHitSoft17.checked = state.options.dealerHitsSoft17;
-}
-
 function attachEvents() {
   dealBtn.addEventListener('click', startRound);
   hitBtn.addEventListener('click', hit);
@@ -839,24 +823,9 @@ function attachEvents() {
     unlockAudio();
     sfx.play(BANK_BLACKJACK, 'bet', { amount: state.bet });
   });
-  [decksSelect, optEuropean, optSurrender, optDAS, optDoubleAny, optHitSoft17].forEach((el) =>
-    el.addEventListener('change', updateOptionsFromUI),
-  );
-
-  optionsBtn.addEventListener('click', () => {
-    syncOptionsForm();
-    openModal(optionsModal);
-  });
-  optionsCloseBtn.addEventListener('click', () => closeModal(optionsModal));
-  optionsModal.addEventListener('click', (ev) => {
-    if (ev.target === optionsModal) closeModal(optionsModal);
-  });
+  bindCardSettings({ storageKey: 'wingames.blackjackmd' });
   document.addEventListener('keydown', (ev) => {
-    if (ev.key === 'Escape') {
-      closeModal(optionsModal);
-      return;
-    }
-    
+    if (ev.target instanceof HTMLElement && ev.target.matches('input, select, textarea')) return;
     // Keyboard shortcuts
     const key = ev.key.toLowerCase();
     if (key === 'd' || key === ' ') {

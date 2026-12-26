@@ -1,3 +1,4 @@
+import { initFallingControls } from './falling_controls.js';
 import { SfxEngine } from './sfx_engine.js';
 import { BANK_PUZZLEPUNCHER } from './sfx_bank_puzzle_puncher.js';
 import { roundRect } from './rendering_engine.js';
@@ -225,6 +226,7 @@ function fillQueue() {
 }
 
 function newGame() {
+  controls.clear();
   resetBoard();
   const seed = (Date.now() >>> 0) ^ (Math.random() * 0xffffffff);
   game.rng = makeRng(seed);
@@ -401,7 +403,7 @@ function spawnPiece() {
   const cells = pieceCells(game.active);
   if (!canPlace(cells)) {
     game.state = GameState.GAME_OVER;
-    game.status = 'Game over. Press R to restart.';
+    game.status = 'Game over. Select New Game or press R.';
     sfx.play(BANK_PUZZLEPUNCHER, 'gameOver');
     return;
   }
@@ -910,7 +912,7 @@ function tickGarbageCounters() {
 
 function setGameOver(msg) {
   game.state = GameState.GAME_OVER;
-  game.status = msg || 'Game over. Press R to restart.';
+  game.status = msg || 'Game over. Select New Game or press R.';
   sfx.play(BANK_PUZZLEPUNCHER, 'gameOver');
 }
 
@@ -925,7 +927,7 @@ function applyGarbageRows(rows) {
       }
     }
     if (spawnableCols.length === 0) {
-      setGameOver('Crushed by pressure. Press R to restart.');
+      setGameOver('Crushed by pressure. Select New Game or press R.');
       return;
     }
 
@@ -935,7 +937,7 @@ function applyGarbageRows(rows) {
       row -= 1;
     }
     if (game.board.cells[row][col].kind !== Kind.EMPTY) {
-      setGameOver('Crushed by pressure. Press R to restart.');
+      setGameOver('Crushed by pressure. Select New Game or press R.');
       return;
     }
 
@@ -1565,103 +1567,14 @@ function draw(alpha) {
   updateHud();
 }
 
-function preventArrowScroll(ev) {
-  const tag = ev.target && ev.target.tagName;
-  if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return;
-  if (ev.key === 'ArrowDown' || ev.key === 'Down') {
-    ev.preventDefault();
-  }
-}
-
-function handleKeyDown(ev) {
-  const tag = ev.target && ev.target.tagName;
-  if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return;
-  const key = ev.key.toLowerCase();
-  if (ev.repeat) {
-    if (key === 'arrowdown') {
-      ev.preventDefault();
-    }
-    return;
-  }
-  unlockAudio();
-  if (key === 'arrowleft' || key === 'a') {
-    if (!game.input.held.left) {
-      game.input.held.left = true;
-      if (tryMovePiece(0, -1)) {
-        sfx.play(BANK_PUZZLEPUNCHER, 'move');
-      }
-      game.repeat.left = -DAS;
-    }
-    ev.preventDefault();
-    return;
-  }
-  if (key === 'arrowright' || key === 'd') {
-    if (!game.input.held.right) {
-      game.input.held.right = true;
-      if (tryMovePiece(0, 1)) {
-        sfx.play(BANK_PUZZLEPUNCHER, 'move');
-      }
-      game.repeat.right = -DAS;
-    }
-    ev.preventDefault();
-    return;
-  }
-  if (key === 'arrowdown' || key === 's') {
-    game.input.held.down = true;
-    ev.preventDefault();
-    return;
-  }
-  if (key === 'arrowup' || key === 'x') {
-    game.input.pressed.rotateCW = true;
-    ev.preventDefault();
-    return;
-  }
-  if (key === 'z' || key === 'q') {
-    game.input.pressed.rotateCCW = true;
-    ev.preventDefault();
-    return;
-  }
-  if (key === ' ') {
-    game.input.pressed.hardDrop = true;
-    ev.preventDefault();
-    return;
-  }
-  if (key === 'p') {
-    togglePause();
-    ev.preventDefault();
-    return;
-  }
-  if (key === 'r') {
-    newGame();
-    ev.preventDefault();
-  }
-}
-
 function unlockAudio() {
   if (audioUnlocked) return;
   audioUnlocked = true;
   sfx.unlock();
 }
 
-function handleKeyUp(ev) {
-  const key = ev.key.toLowerCase();
-  if (key === 'arrowleft' || key === 'a') {
-    game.input.held.left = false;
-    game.repeat.left = -DAS;
-    ev.preventDefault();
-  }
-  if (key === 'arrowright' || key === 'd') {
-    game.input.held.right = false;
-    game.repeat.right = -DAS;
-    ev.preventDefault();
-  }
-  if (key === 'arrowdown' || key === 's') {
-    game.input.held.down = false;
-    ev.preventDefault();
-  }
-}
-
 function togglePause() {
+  controls.clear();
   if (game.state === GameState.GAME_OVER) return;
   const nextPaused = !game.paused;
   if (nextPaused) {
@@ -1679,10 +1592,11 @@ function loop() {
   let acc = 0;
 
   function frame(now) {
-    acc += now - last;
+    acc += Math.min(100, now - last);
     last = now;
     while (acc >= FIXED_DT) {
       stepGame(FIXED_DT);
+      controls.update();
       acc -= FIXED_DT;
     }
     draw(acc / FIXED_DT);
@@ -1691,9 +1605,20 @@ function loop() {
   requestAnimationFrame(frame);
 }
 
-document.addEventListener('keydown', preventArrowScroll, { passive: false });
-document.addEventListener('keydown', handleKeyDown);
-document.addEventListener('keyup', handleKeyUp);
+const controls = initFallingControls({
+  canvas, game, view, GameState, togglePause, newGame, unlockAudio,
+  clockwise: 'rotateCW',
+  counterclockwise: 'rotateCCW',
+  move(dc) {
+    if (!tryMovePiece(0, dc)) return false;
+    sfx.play(BANK_PUZZLEPUNCHER, 'move');
+    return true;
+  },
+  resetRepeat(direction) {
+    game.repeat[direction] = -DAS;
+  },
+});
+
 newBtn.addEventListener('click', () => newGame());
 pauseBtn.addEventListener('click', () => togglePause());
 document.addEventListener('pointerdown', unlockAudio, { once: true });

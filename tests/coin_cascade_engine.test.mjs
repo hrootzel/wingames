@@ -15,6 +15,8 @@ import {
   applyGravity,
   descentStep,
   resolveBoard,
+  resolveSteps,
+  previewThrow,
   grabFromColumn,
   throwToColumn,
 } from '../coin_cascade_engine.mjs';
@@ -424,4 +426,62 @@ test('minus clear can trigger gravity-driven chain in scoped resolve', () => {
   assert.equal(countCell(board, CELL_X), 1);
   assert.equal(countCell(board, CELL_V), 0);
   assert.equal(countCell(board, CELL_I), 0);
+});
+
+test('preview highlights a connected match without changing the board or hand', () => {
+  const board = createBoard();
+  board[0][0] = CELL_V;
+  const hand = [CELL_V];
+  const before = structuredClone(board);
+  const shot = previewThrow(board, hand, 1);
+  assert.deepEqual(shot.matches, [[0, 0], [0, 1]]);
+  assert.deepEqual(shot.placed, [[0, 1]]);
+  assert.deepEqual(board, before);
+  assert.deepEqual(hand, [CELL_V]);
+  assert.deepEqual(previewThrow(board, hand, 3).matches, []);
+  for (const row of board) row[2] = CELL_I;
+  assert.equal(previewThrow(board, hand, 2).overflow, true);
+});
+
+test('both special removals count every cleared coin and emit a single effect', () => {
+  for (const [token, effect] of [[CELL_PLUS, 'plus'], [CELL_MINUS, 'minus']]) {
+    const board = createBoard();
+    board[0][0] = board[0][3] = CELL_D;
+    board[1][0] = token;
+    const steps = resolveSteps(board, { activeCells: [[1, 0]] });
+    const special = steps.next().value;
+    assert.deepEqual(special.effects, [effect]);
+    assert.equal(special.cleared, 2);
+    const end = steps.next();
+    assert.equal(end.done, true);
+    assert.equal(end.value.clearedInResolve, 2);
+    assert.deepEqual(board, createBoard());
+  }
+});
+
+test('animated resolution exposes each intermediate board before continuing a chain', () => {
+  const board = createBoard();
+  for (let c = 0; c < 5; c++) {
+    board[0][c] = c === 0 ? CELL_V : (c % 2 ? CELL_D : CELL_X);
+    board[1][c] = CELL_I;
+  }
+  board[2][2] = CELL_D;
+  const options = { activeCells: [[1, 0]] };
+  const reference = structuredClone(board);
+  const result = resolveBoard(reference, options);
+  const steps = resolveSteps(board, options);
+  const match = steps.next().value;
+  assert.equal(match.kind, 'match');
+  assert.equal(match.placedSpawns[0].sources.length, 5);
+  assert.equal(board[1][0], CELL_V);
+  assert.equal(board[2][2], CELL_D);
+  const gravity = steps.next().value;
+  assert.equal(gravity.kind, 'gravity');
+  assert.deepEqual(gravity.moves, [{ cell: CELL_D, fromR: 2, toR: 1, c: 2 }]);
+  const next = steps.next().value;
+  assert.equal(next.chain, 2);
+  assert.equal(match.points + next.points, result.scoreDelta);
+  assert.deepEqual(steps.next().value.moves, [{ cell: CELL_X, fromR: 1, toR: 0, c: 0 }]);
+  assert.deepEqual(steps.next(), { done: true, value: result });
+  assert.deepEqual(board, reference);
 });

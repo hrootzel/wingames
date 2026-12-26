@@ -29,38 +29,42 @@ function readBaseMetrics(root = document.documentElement) {
 function readScaledMetrics(root = document.documentElement) {
   const styles = getComputedStyle(root);
   const scale = parseFloat(styles.getPropertyValue('--card-scale')) || 1;
+  const base = readBaseMetrics(root);
+  const cardWidth = base.baseWidth * scale;
   return {
-    scale,
-    cardWidth: parseFloat(styles.getPropertyValue('--card-width')) || DEFAULT_BASE_WIDTH * scale,
-    cardHeight: parseFloat(styles.getPropertyValue('--card-height')) || DEFAULT_BASE_HEIGHT * scale,
-    cardGap: parseFloat(styles.getPropertyValue('--card-gap')) || DEFAULT_BASE_GAP * scale,
-    stackSpacing: parseFloat(styles.getPropertyValue('--stack-spacing')) || DEFAULT_BASE_SPACING * scale,
+    scale, cardWidth,
+    cardHeight: base.baseHeight * scale,
+    cardGap: base.baseGap * scale,
+    // Keep the rank exposed even when the compact layout enlarges it.
+    stackSpacing: Math.max(base.baseSpacing * scale, cornerHeight(cardWidth)),
   };
 }
 
-function computeScale(constraints, baseMetrics, minScale = 0.6, maxScale = 1) {
-  const scales = constraints.map((c) => {
-    if (!c) return 1;
-    const required = typeof c.required === 'number'
-      ? c.required
-      : c.columns
-        ? c.columns * baseMetrics.baseWidth + (c.columns - 1) * baseMetrics.baseGap
-        : 0;
-    const available = c.available ?? 0;
-    return required > 0 && available > 0 && required > available ? available / required : 1;
-  });
-  return Math.max(minScale, Math.min(maxScale, ...scales));
+function cornerHeight(width) {
+  // Cover the 12px compact rank plus padding, or the proportional rank and inset.
+  return Math.max(15, Math.ceil(width * 0.235));
 }
 
-function applyScale(root, scale) {
-  root.style.setProperty('--card-scale', scale.toFixed(3));
+function computeScale(constraints, base, minScale, maxScale) {
+  // Allow larger cards on taller screens without enlarging short landscape boards.
+  let scale = Math.min(maxScale, Math.max(0.65, window.innerHeight / 768));
+  for (const { columns, required, available, gapless, rows, availableHeight } of constraints) {
+    const width = required ?? columns * base.baseWidth + (gapless ? 0 : (columns - 1) * base.baseGap);
+    if (rows && availableHeight != null) {
+      const height = rows * base.baseHeight + (rows - 1) * base.baseGap;
+      scale = Math.min(scale, Math.max(0.55, availableHeight / height));
+    }
+    if (width > 0 && available > 0) scale = Math.min(scale, available / width);
+  }
+  // Round down so fractional CSS tracks never force the last column to wrap.
+  return Math.max(minScale, Math.floor(scale * 10000) / 10000);
 }
 
 export class CardLayout {
   constructor(options = {}) {
     this.root = options.root || document.documentElement;
-    this.minScale = options.minScale ?? 0.6;
-    this.maxScale = options.maxScale ?? 1;
+    this.minScale = options.minScale ?? 0;
+    this.maxScale = options.maxScale ?? 1.85;
     this.debounceMs = options.debounceMs ?? 100;
     this._constraints = [];
     this._observers = [];
@@ -83,7 +87,8 @@ export class CardLayout {
   /**
    * Initialize layout with constraints and optional callback.
    * @param {Object} options
-   * @param {Array} options.constraints - Array of { columns, available } or { required, available }
+   * @param {Array} options.constraints - Width constraints with columns or required, and an element or available width.
+   * Optional gapless removes horizontal gaps. rows and bottomMargin constrain grid height.
    * @param {HTMLElement[]} options.observeElements - Elements to watch for resize
    * @param {Function} options.onUpdate - Called after scale update
    */
@@ -130,12 +135,17 @@ export class CardLayout {
     // Re-read available widths from constraint elements
     const constraints = this._constraints.map((c) => {
       if (c.element) {
-        return { ...c, available: c.element.clientWidth };
+        const bounds = c.element.getBoundingClientRect();
+        return {
+          ...c,
+          available: bounds.width,
+          availableHeight: window.innerHeight - (bounds.top + window.scrollY) - (c.bottomMargin ?? 0),
+        };
       }
       return c;
     });
     const scale = computeScale(constraints, base, this.minScale, this.maxScale);
-    applyScale(this.root, scale);
+    this.root.style.setProperty('--card-scale', String(scale));
     if (this._onUpdate) this._onUpdate(this.metrics);
   }
 
@@ -155,6 +165,7 @@ export function calcStackSpacing(options = {}) {
     containerTop,
     viewportHeight = window.innerHeight,
     cardHeight,
+    cardWidth = cardHeight * DEFAULT_BASE_WIDTH / DEFAULT_BASE_HEIGHT,
     baseSpacing,
     minSpacing = 8,
     bottomMargin = 28,
@@ -172,7 +183,7 @@ export function calcStackSpacing(options = {}) {
     : Math.min(1, (stackLength - tightenStart) / (tightenEnd - tightenStart));
   const desiredSpacing = baseSpacing - t * (baseSpacing - minSpacing);
 
-  return Math.max(0, Math.min(baseSpacing, desiredSpacing, fitSpacing));
+  return Math.max(minSpacing, cornerHeight(cardWidth), Math.min(baseSpacing, desiredSpacing, fitSpacing));
 }
 
 /**

@@ -1,4 +1,5 @@
-import { CardRenderer, SUITS } from './card_renderer.js';
+import { bindCardSettings } from './card_settings.js';
+import { createGameCardRenderer, SUITS } from './card_renderer.js';
 import { CardLayout } from './card_layout.js';
 
 const peaksEl = document.getElementById('peaks');
@@ -7,10 +8,9 @@ const wasteEl = document.getElementById('waste');
 const scoreEl = document.getElementById('score');
 const movesEl = document.getElementById('moves');
 const statusEl = document.getElementById('status');
-const settingsModal = document.getElementById('settings-modal');
 const optShowHints = document.getElementById('opt-show-hints');
 
-const cardRenderer = new CardRenderer();
+const cardRenderer = createGameCardRenderer(render);
 const cardLayout = new CardLayout();
 
 let state = null, undoSnapshot = null;
@@ -155,6 +155,7 @@ function playCard(loc) {
 }
 
 function flipStock() {
+  if (!allLocations().length) return;
   if (!state.stock.length) { statusEl.textContent = 'Stock empty.'; return; }
   undoSnapshot = clone(state);
   const card = state.stock.pop();
@@ -163,7 +164,8 @@ function flipStock() {
   state.streak = 0;
   state.moves++;
   render();
-  statusEl.textContent = hasLegalMoves() ? 'Flipped stock.' : 'No moves left.';
+  statusEl.textContent = hasLegalMoves() ? 'Flipped stock.'
+    : state.stock.length ? 'No playable cards. Draw again.' : 'No moves left. Game over.';
 }
 
 function undo() {
@@ -195,6 +197,7 @@ function checkWin() {
 }
 
 function render() {
+  document.getElementById('flip-stock').disabled = !state.stock.length || !allLocations().length;
   renderPeaks();
   renderStock();
   renderWaste();
@@ -317,9 +320,9 @@ document.getElementById('new-game').addEventListener('click', newGame);
 document.getElementById('undo').addEventListener('click', undo);
 
 // Settings
-document.getElementById('settings-toggle').addEventListener('click', () => settingsModal.classList.remove('hidden'));
-document.getElementById('settings-apply').addEventListener('click', () => settingsModal.classList.add('hidden'));
+bindCardSettings({ storageKey: 'wingames.tripeaks' });
+showHints = optShowHints.checked;
 optShowHints.addEventListener('change', () => { showHints = optShowHints.checked; render(); });
 
-cardLayout.init({ constraints: [{ columns: 10, element: peaksEl }], observeElements: [peaksEl], onUpdate: () => state && render() });
+cardLayout.init({ constraints: [{ columns: 10, gapless: true, element: peaksEl }], observeElements: [peaksEl], onUpdate: () => state && render() });
 newGame();

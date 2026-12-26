@@ -1,4 +1,5 @@
-import { CardRenderer, SUITS } from './card_renderer.js';
+import { bindCardSettings } from './card_settings.js';
+import { createGameCardRenderer, SUITS } from './card_renderer.js';
 import { CardLayout } from './card_layout.js';
 
 const pyramidEl = document.getElementById('pyramid');
@@ -7,10 +8,9 @@ const wasteEl = document.getElementById('waste');
 const scoreEl = document.getElementById('score');
 const movesEl = document.getElementById('moves');
 const statusEl = document.getElementById('status');
-const settingsModal = document.getElementById('settings-modal');
 const optShowHints = document.getElementById('opt-show-hints');
 
-const cardRenderer = new CardRenderer();
+const cardRenderer = createGameCardRenderer(render);
 const cardLayout = new CardLayout();
 
 let state = null, undoSnapshot = null, selected = null, showHints = false;
@@ -80,6 +80,7 @@ function removeWasteTop() {
 function setUndo() { undoSnapshot = clone(state); }
 
 function trySelect(loc) {
+  if (pyramidEmpty()) return;
   const card = loc.type === 'pyramid' ? state.pyramid[loc.r][loc.c] : getWasteTop();
   if (!card) return;
   
@@ -91,9 +92,9 @@ function trySelect(loc) {
     state.score += 13;
     state.moves++;
     selected = null;
-    checkWin();
     render();
     statusEl.textContent = 'King removed!';
+    checkWin();
     return;
   }
 
@@ -124,9 +125,9 @@ function trySelect(loc) {
     state.score += 13;
     state.moves++;
     selected = null;
-    checkWin();
     render();
     statusEl.textContent = 'Pair removed!';
+    checkWin();
   } else {
     selected = { ...loc, card };
     render();
@@ -135,6 +136,7 @@ function trySelect(loc) {
 }
 
 function flipStock() {
+  if (pyramidEmpty()) return;
   if (!state.stock.length) {
     statusEl.textContent = 'Stock empty.';
     return;
@@ -145,6 +147,7 @@ function flipStock() {
   selected = null;
   render();
   statusEl.textContent = 'Drew a card.';
+  checkWin();
 }
 
 function undo() {
@@ -195,6 +198,7 @@ function checkWin() {
 }
 
 function render() {
+  document.getElementById('flip-stock').disabled = !state.stock.length || pyramidEmpty();
   renderPyramid();
   renderStock();
   renderWaste();
@@ -289,9 +293,9 @@ document.getElementById('flip-stock').addEventListener('click', flipStock);
 document.getElementById('new-game').addEventListener('click', newGame);
 document.getElementById('undo').addEventListener('click', undo);
 
-document.getElementById('settings-toggle').addEventListener('click', () => settingsModal.classList.remove('hidden'));
-document.getElementById('settings-apply').addEventListener('click', () => settingsModal.classList.add('hidden'));
+bindCardSettings({ storageKey: 'wingames.pyramid' });
+showHints = optShowHints.checked;
 optShowHints.addEventListener('change', () => { showHints = optShowHints.checked; render(); });
 
-cardLayout.init({ constraints: [{ columns: 7, element: pyramidEl }], observeElements: [pyramidEl], onUpdate: () => state && render() });
+cardLayout.init({ constraints: [{ columns: 7, gapless: true, element: pyramidEl }], observeElements: [pyramidEl], onUpdate: () => state && render() });
 newGame();
