@@ -3,7 +3,7 @@
 import { SfxEngine } from './sfx_engine.js';
 import { BANK_VIDEO_POKER } from './card_sfx_banks.js';
 import { CardLayout } from './card_layout.js';
-import { CardRenderer, SUITS } from './card_renderer.js';
+import { createGameCardRenderer, SUITS } from './card_renderer.js';
 
 const BET = 5;
 const PAY_TABLE = [
@@ -32,7 +32,7 @@ const dealBtn = document.getElementById('deal');
 const newGameBtn = document.getElementById('new-game');
 
 const sfx = new SfxEngine({ master: 0.6 });
-const cardRenderer = new CardRenderer();
+const cardRenderer = createGameCardRenderer('.vp-controls', renderCards);
 let audioUnlocked = false;
 
 cardRenderer.applyRowClasses(cardsEl);

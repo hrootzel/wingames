@@ -33,8 +33,8 @@
   width: var(--card-width);
   height: var(--card-height);
   border-radius: calc(10px * var(--card-scale));
-  border: 2px solid #102d65;
-  background: linear-gradient(145deg, #1d3b85, #102c5f);
+  border: 2px solid var(--deck-edge, #102d65);
+  background: var(--deck-back, linear-gradient(145deg, #1d3b85, #102c5f));
 }
 
 /* Default: show back, hide face */

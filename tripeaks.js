@@ -1,4 +1,4 @@
-import { CardRenderer, SUITS } from './card_renderer.js';
+import { createGameCardRenderer, SUITS } from './card_renderer.js';
 import { CardLayout } from './card_layout.js';
 
 const peaksEl = document.getElementById('peaks');
@@ -10,7 +10,7 @@ const statusEl = document.getElementById('status');
 const settingsModal = document.getElementById('settings-modal');
 const optShowHints = document.getElementById('opt-show-hints');
 
-const cardRenderer = new CardRenderer();
+const cardRenderer = createGameCardRenderer('#settings-modal .ms-modal-body', render);
 const cardLayout = new CardLayout();
 
 let state = null, undoSnapshot = null;

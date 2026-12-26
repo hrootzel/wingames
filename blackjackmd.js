@@ -3,7 +3,7 @@
 import { SfxEngine } from './sfx_engine.js';
 import { BANK_BLACKJACK } from './card_sfx_banks.js';
 import { CardLayout } from './card_layout.js';
-import { CardRenderer, SUITS } from './card_renderer.js';
+import { createGameCardRenderer, SUITS } from './card_renderer.js';
 const ACTIONS = { STAND: 'stand', HIT: 'hit', DOUBLE: 'double', SPLIT: 'split', SURRENDER: 'surrender' };
 
 const dealerEl = document.getElementById('dealer-hand');
@@ -35,7 +35,7 @@ const optDoubleAny = document.getElementById('opt-double-any');
 const optHitSoft17 = document.getElementById('opt-hit-soft17');
 
 const sfx = new SfxEngine({ master: 0.6 });
-const cardRenderer = new CardRenderer();
+const cardRenderer = createGameCardRenderer('#options-modal .ms-modal-body', renderHands);
 let audioUnlocked = false;
 
 let state;
@@ -862,6 +862,7 @@ function attachEvents() {
       return;
     }
     
+    if (ev.target instanceof HTMLSelectElement) return;
     // Keyboard shortcuts
     const key = ev.key.toLowerCase();
     if (key === 'd' || key === ' ') {

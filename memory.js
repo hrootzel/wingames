@@ -1,4 +1,4 @@
-import { CardRenderer, SUITS } from './card_renderer.js';
+import { createGameCardRenderer, SUITS } from './card_renderer.js';
 import { CardLayout } from './card_layout.js';
 
 const gridEl = document.getElementById('grid');
@@ -11,7 +11,7 @@ const newBtn = document.getElementById('new-game');
 const gridSizeSelect = document.getElementById('grid-size');
 const orientationSelect = document.getElementById('orientation');
 
-const cardRenderer = new CardRenderer();
+const cardRenderer = createGameCardRenderer('.bottom-controls', updateGrid);
 const cardLayout = new CardLayout();
 
 let state = null;

@@ -3,6 +3,8 @@
  * Handles card creation, pooling, and visual updates.
  */
 
+import { DECKS, mountDeckPicker, resolveDeck } from './card_decks.js';
+
 const DEFAULT_CLASSES = {
   card: 'card',
   content: 'card-content',
@@ -80,15 +82,36 @@ export function formatCardLabel(card, valueLabels = VALUE_LABELS, suitSymbols = 
   return `${valueLabels[card.value]}${suitSymbols[card.suit]}`;
 }
 
+// Each game supplies its existing view refresh, never its deal/reset function.
+export function createGameCardRenderer(containerSelector, redraw) {
+  const renderer = new CardRenderer();
+  const initial = mountDeckPicker(document.querySelector(containerSelector), id => {
+    if (renderer.setDeckStyle(id)) redraw();
+  });
+  renderer.setDeckStyle(initial);
+  return renderer;
+}
+
 export class CardRenderer {
   constructor(options = {}) {
     this.suitSymbols = options.suitSymbols || SUIT_SYMBOLS;
     this.valueLabels = options.valueLabels || VALUE_LABELS;
-    this.pipLayout = options.pipLayout || pipLayout;
+    this._pipLayout = options.pipLayout;
+    this.setDeckStyle(options.deck);
     this.faceValueStart = options.faceValueStart ?? 11;
     this.classes = { ...DEFAULT_CLASSES, ...(options.classes || {}) };
     this.stateClasses = { ...DEFAULT_STATE_CLASSES, ...(options.stateClasses || {}) };
     this._cardPool = new Map();
+  }
+
+  setDeckStyle(id) {
+    const next = resolveDeck(id);
+    if (this.deckId === next) return false;
+    this.deckId = next;
+    this.deck = DECKS[next];
+    this.suitIcon = this.deck.suitIcon ?? suitIcon;
+    this.pipLayout = this._pipLayout ?? this.deck.pipLayout ?? pipLayout;
+    return true;
   }
 
   formatCardLabel(card) {
@@ -122,6 +145,7 @@ export class CardRenderer {
     if (!el) return this.createCardElement(card, options);
     const { faceUp, className, dataset, skin, size } = options;
     Object.assign(el.dataset, dataset);
+    el.dataset.deck = this.deckId;
     if (skin) el.dataset.skin = skin;
     if (size) el.dataset.size = size;
 
@@ -144,10 +168,10 @@ export class CardRenderer {
 
     if (cardColor(card.suit) === 'red') el.classList.add(this.stateClasses.red);
 
-    const cardKey = `${card.value}|${card.suit}`;
+    const cardKey = `${this.deckId}|${card.value}|${card.suit}`;
     const isFace = card.value >= this.faceValueStart;
 
-    // Only rebuild if card identity changed
+    // Reuse card nodes, including when switching art midway through a deal.
     if (cache.cardKey === cardKey && cache.isFace === isFace) {
       if (cache.content && cache.content.parentElement !== el) el.appendChild(cache.content);
       return el;
@@ -166,23 +190,30 @@ export class CardRenderer {
     content.appendChild(this._buildCorner(this.classes.cornerTop, card));
     content.appendChild(this._buildCorner(this.classes.cornerBottom, card));
 
+    const art = this.deck.renderArt?.(card, this);
     if (isFace) {
       const face = document.createElement('div');
       face.className = this.classes.faceLabel;
-      face.textContent = this.valueLabels[card.value];
+      if (art) face.append(art);
+      else {
+        face.classList.add('court-letter');
+        face.textContent = this.valueLabels[card.value];
+      }
       content.appendChild(face);
+    } else if (art) {
+      content.append(art);
     } else {
       const pips = document.createElement('div');
       pips.className = this.classes.pips;
       if (card.value === 1) pips.classList.add('pips-ace');
       for (const [x, y] of this.pipLayout(card.value)) {
-        const pip = suitIcon(card.suit, this.classes.pip);
+        const pip = this.suitIcon(card.suit, this.classes.pip);
         pip.style.left = x + '%';
         pip.style.top = y + '%';
         if (y > 50) pip.classList.add('inverted');
         pips.appendChild(pip);
       }
-      content.append(pips, suitIcon(card.suit, 'compact-suit'));
+      content.append(pips, this.suitIcon(card.suit, 'compact-suit'));
     }
 
     if (content.parentElement !== el) el.appendChild(content);
@@ -198,7 +229,7 @@ export class CardRenderer {
   _buildCorner(className, card) {
     const corner = document.createElement('div');
     corner.className = className;
-    corner.append(this.valueLabels[card.value], suitIcon(card.suit, 'corner-suit'));
+    corner.append(this.valueLabels[card.value], this.suitIcon(card.suit, 'corner-suit'));
     return corner;
   }
 

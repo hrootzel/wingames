@@ -23,6 +23,19 @@ for (const [game, [selector, count, columns]] of Object.entries(games)) {
     if (game === 'blackjackmd' || game === 'videopoker') await page.locator('#deal').tap();
     const cards = page.locator(selector);
     await expect(cards).toHaveCount(count);
+    const picker = page.getByRole('combobox', { name: 'Deck', exact: true });
+    const labels = () => cards.evaluateAll(nodes => nodes.map(node =>
+      node.querySelector('.card-content')?.getAttribute('aria-label') ?? 'back'));
+    const original = await labels();
+    const settings = page.locator('#options, #settings-toggle');
+    if (await settings.count()) await settings.tap();
+    await expect(picker).toHaveValue('geometric');
+    for (const style of ['classic', 'geometric']) {
+      await picker.selectOption(style);
+      expect(await labels()).toEqual(original);
+      await expect(page.locator('.card:not([data-deck="' + style + '"])')).toHaveCount(0);
+    }
+    if (await settings.count()) await page.locator('#options-close, #settings-apply').tap();
     for (const [width, height] of [[390, 844], [844, 390], [320, 568], [768, 1024], [1920, 1080]]) {
       await page.setViewportSize({ width, height });
       await page.waitForTimeout(250); // Allow the debounced ResizeObserver to settle.
@@ -78,7 +91,16 @@ test('pip symmetry, readable corners and three modes at the actual card width', 
         const bottom = el.querySelector('.corner.bottom').getBoundingClientRect();
         const label = width + 'px rank ' + value;
         if (face) {
-          if ((getComputedStyle(face).borderStyle === 'double') !== (width >= 96)) failures.push(label);
+          const art = face.querySelector('svg');
+          const halves = art.querySelectorAll(':scope > g');
+          const bounds = art.getBoundingClientRect();
+          if (halves.length !== 2 || halves[1].getAttribute('transform') !== 'rotate(180 50 62)' ||
+              halves[0].innerHTML !== halves[1].innerHTML) failures.push(label + ' portrait');
+          if (!bounds.width || bounds.top < top.bottom || bounds.bottom > bottom.top) {
+            failures.push(label + ' portrait clearance');
+          }
+          const seal = face.querySelector('.court-seal');
+          if (Boolean(seal.clientWidth) !== (width >= 48)) failures.push(label + ' seal');
         } else if (width < 48) {
           if (pips.length || !el.querySelector('.compact-suit').clientWidth) failures.push(label);
         } else {
@@ -193,4 +215,19 @@ test('TriPeaks distinguishes a blocked waste from an exhausted stock', async ({ 
   await page.locator('#flip-stock').tap();
   await expect(page.locator('#status')).toContainText('Draw again');
   await expect(page.locator('#flip-stock')).toBeEnabled();
+});
+
+test('deck choice updates a live deal, survives navigation and falls back safely', async ({ page }) => {
+  await page.goto('/freecell.html');
+  await expect(page.locator('#tableau .court-seal')).toHaveCount(12);
+  await page.locator('#options').tap();
+  await page.locator('#deck-style').selectOption('classic');
+  await expect(page.locator('#tableau .court-letter')).toHaveCount(12);
+  await expect(page.locator('#tableau .court-seal')).toHaveCount(0);
+  await page.goto('/memory.html');
+  await expect(page.locator('#deck-style')).toHaveValue('classic');
+  await expect(page.locator('.card-back').first()).toHaveCSS('background-image', /repeating-linear-gradient/);
+  await page.evaluate(() => localStorage.setItem('wingames.deck', 'retired'));
+  await page.reload();
+  await expect(page.locator('#deck-style')).toHaveValue('geometric');
 });

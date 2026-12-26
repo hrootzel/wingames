@@ -1,4 +1,4 @@
-import { CardRenderer, SUITS } from './card_renderer.js';
+import { createGameCardRenderer, SUITS } from './card_renderer.js';
 import { CardLayout } from './card_layout.js';
 
 const TABLEAU_COLS = 7;
@@ -51,7 +51,7 @@ const scorecardEl = document.getElementById('scorecard');
 const resultNextBtn = document.getElementById('result-next');
 const resultRestartBtn = document.getElementById('result-restart');
 
-const cardRenderer = new CardRenderer();
+const cardRenderer = createGameCardRenderer('#options-modal .ms-modal-body', render);
 const cardLayout = new CardLayout();
 
 let options = loadOptions();

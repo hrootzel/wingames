@@ -1,4 +1,4 @@
-import { CardRenderer, SUITS, suitIcon, cardColor } from './card_renderer.js';
+import { createGameCardRenderer, SUITS, cardColor } from './card_renderer.js';
 import { CardLayout, calcStackSpacing, createDragPreviewCache, hideDragPreview } from './card_layout.js';
 
 const TABLEAU_COLS = 8;
@@ -50,7 +50,7 @@ const optOutlineValid = document.getElementById('opt-outline-valid');
 const optCardSize = document.getElementById('opt-card-size');
 const optionsCloseBtn = document.getElementById('options-close');
 
-const cardRenderer = new CardRenderer();
+const cardRenderer = createGameCardRenderer('#options-modal .ms-modal-body', render);
 const cardLayout = new CardLayout();
 
 function getStackSpacing(stackLength) {
@@ -642,7 +642,7 @@ function renderFoundations() {
     const stack = state.foundations[i];
     if (stack.length === 0) {
       slot.classList.add('empty');
-      slot.append(suitIcon(SUITS[i], 'foundation-suit'));
+      slot.append(cardRenderer.suitIcon(SUITS[i], 'foundation-suit'));
     } else {
       const card = stack[stack.length - 1];
       slot.appendChild(buildCardElement(card, 'foundation', i, stack.length - 1));
