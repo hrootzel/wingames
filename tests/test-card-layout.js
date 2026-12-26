@@ -16,7 +16,37 @@ const games = {
 
 test.use({ isMobile: true, hasTouch: true });
 
+for (const game of ['solitaire', 'yukon', 'russian', 'freecell', 'spider']) {
+  test(game + ' keeps the page scrolled when selecting a card', async ({ page }) => {
+    await page.setViewportSize({ width: 1200, height: 605 });
+    await page.goto('/' + game + '.html');
+    const card = page.locator('.tableau-col').last().locator('.card').last();
+    await expect(card).toBeVisible();
+    const before = await page.evaluate(() => {
+      window.scrollTo(0, document.documentElement.scrollHeight);
+      return window.scrollY;
+    });
+    expect(before).toBeGreaterThan(0);
+    await card.tap();
+    await expect(card).toHaveClass(/selected/);
+    expect(await page.evaluate(() => window.scrollY)).toBe(before);
+  });
+}
+
 for (const [game, [selector, count, columns]] of Object.entries(games)) {
+  test(game + ' keeps cards in place when the status wraps', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 568 });
+    await page.goto('/' + game + '.html');
+    const positions = await page.locator('#status').evaluate(status => {
+      const board = document.querySelector('.board');
+      status.textContent = 'Ready';
+      const before = board.getBoundingClientRect().top;
+      status.textContent = 'A longer status message that wraps onto a second line.';
+      return [before, board.getBoundingClientRect().top];
+    });
+    expect(positions[1]).toBe(positions[0]);
+  });
+
   test(game + ' preserves its board across rotations and resizing', async ({ page }, info) => {
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));

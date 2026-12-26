@@ -466,6 +466,12 @@
 }
 
 .card-game .top-row { gap: var(--card-gap); }
+
+/* Keep the board in place when a hint wraps on a narrow screen. */
+@media (max-width: 600px) {
+  .card-game .status-row { line-height: 1.25; min-height: 2.5em; }
+}
+
 .card-game .ms-modal-card { max-height: 94dvh; overflow: auto; }
 
 @media (max-width: 700px), (max-height: 540px) {

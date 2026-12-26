@@ -49,7 +49,6 @@
   }
   [data-solitaire] .quick-stats { flex-direction: column; gap: 0; }
   [data-solitaire] .subtitle { font-size: 13px; }
-  [data-solitaire] .status-row { min-height: 2.4em; }
 }
 
 /* Reserve the full width for the tableau on short, wide screens. */
