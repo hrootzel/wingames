@@ -83,9 +83,9 @@ export function formatCardLabel(card, valueLabels = VALUE_LABELS, suitSymbols = 
 }
 
 // Each game supplies its existing view refresh, never its deal/reset function.
-export function createGameCardRenderer(containerSelector, redraw) {
+export function createGameCardRenderer(redraw) {
   const renderer = new CardRenderer();
-  const initial = mountDeckPicker(document.querySelector(containerSelector), id => {
+  const initial = mountDeckPicker(document.querySelector('#options-modal .ms-modal-body'), id => {
     if (renderer.setDeckStyle(id)) redraw();
   });
   renderer.setDeckStyle(initial);

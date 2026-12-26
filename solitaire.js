@@ -1,14 +1,15 @@
 ﻿/**
- * Unicode Solitaire (Klondike) compiled to plain JS for the browser.
+ * Klondike Solitaire.
  */
 
+import { bindCardSettings } from './card_settings.js';
 import { SfxEngine } from './sfx_engine.js';
 import { BANK_KLONDIKE } from './card_sfx_banks.js';
 import { createGameCardRenderer, SUITS, cardColor } from './card_renderer.js';
 import { CardLayout, calcStackSpacing, createDragPreviewCache, hideDragPreview } from './card_layout.js';
 
 const sfx = new SfxEngine({ master: 0.6 });
-const cardRenderer = createGameCardRenderer('.bottom-controls', render);
+const cardRenderer = createGameCardRenderer(render);
 let audioUnlocked = false;
 
 // Layout system
@@ -27,7 +28,7 @@ function getStackSpacing(stackLength) {
   });
 }
 
-let options = { drawCount: 3, scoreMode: 'standard', keepVegas: false };
+let options;
 let state;
 let selection = null;
 let undoSnapshot = null;
@@ -182,12 +183,14 @@ function newGame() {
   selection = null;
   clearUndo();
   stopTimer();
-  updateControls();
+  clickTracker = { cardKey: null, time: 0 };
   render();
 }
 
 function getFoundationIndex(suit) {
-  return SUITS.indexOf(suit);
+  // An ace may be placed in any slot. Follow its actual location.
+  const occupied = state.foundations.findIndex(stack => stack[0]?.suit === suit);
+  return occupied >= 0 ? occupied : state.foundations.findIndex(stack => !stack.length);
 }
 
 function formatTime(seconds) {
@@ -238,7 +241,9 @@ function handleStockClick() {
 
 function drawFromStock() {
   const draw = Math.min(options.drawCount, state.stock.length);
-  const drawn = state.stock.splice(state.stock.length - draw, draw);
+  selection = null;
+  // Pop the top card first so recycling the waste repeats the same order.
+  const drawn = state.stock.splice(-draw).reverse();
   drawn.forEach((card) => (card.faceUp = true));
   state.waste.push(...drawn);
   state.lastMoveSource = 'stock';
@@ -256,6 +261,7 @@ function handleRedeal() {
   }
 
   setUndoSnapshot();
+  selection = null;
   const cards = [...state.waste].reverse();
   cards.forEach((card) => (card.faceUp = false));
   state.stock = cards;
@@ -329,7 +335,7 @@ function applyTableauScoring(origin) {
     if (options.scoreMode === 'standard') {
       state.score = Math.max(0, state.score - 15);
     } else if (options.scoreMode === 'vegas') {
-      state.score = Math.max(-52, state.score - 5);
+      state.score -= 5;
     }
   }
   updateVegasBank();
@@ -429,8 +435,6 @@ function autoMoveOnce() {
       state.foundations[idx].push(state.waste.pop());
       applyFoundationScoring({ source: 'waste', pileIndex: 0, cardIndex: 0 });
       sfx.play(BANK_KLONDIKE, 'foundation');
-      render();
-      checkForWin();
       return true;
     }
   }
@@ -447,8 +451,6 @@ function autoMoveOnce() {
         if (flipTopIfNeeded({ source: 'tableau', pileIndex: i, cardIndex: col.length })) {
           sfx.play(BANK_KLONDIKE, 'flip');
         }
-        render();
-        checkForWin();
         return true;
       }
     }
@@ -457,14 +459,18 @@ function autoMoveOnce() {
 }
 
 function autoMoveAll() {
+  if (state.won) return;
   unlockAudio();
+  const before = cloneState(state);
   let moved = false;
-  do {
-    moved = autoMoveOnce();
-  } while (moved);
-  if (state.started) {
-    startTimer();
-  }
+  while (autoMoveOnce()) moved = true;
+  if (!moved) return;
+  selection = null;
+  undoSnapshot = { state: before };
+  state.started = true;
+  startTimer();
+  render();
+  checkForWin();
 }
 
 function undo() {
@@ -473,6 +479,7 @@ function undo() {
   sfx.play(BANK_KLONDIKE, 'undo');
   stopWinCelebration();
   state = cloneState(undoSnapshot.state);
+  updateVegasBank();
   selection = null;
   undoSnapshot = null;
   undoBtn.disabled = true;
@@ -656,10 +663,12 @@ function updateStatus() {
   undoBtn.disabled = undoSnapshot === null;
 }
 
-function updateControls() {
-  drawSelect.value = options.drawCount.toString();
-  scoreSelect.value = options.scoreMode;
-  keepVegasCheckbox.checked = options.keepVegas;
+function readOptions() {
+  return {
+    drawCount: Number(drawSelect.value),
+    scoreMode: scoreSelect.value,
+    keepVegas: keepVegasCheckbox.checked,
+  };
 }
 
 function renderStock() {
@@ -783,8 +792,9 @@ function handlePointerDown(ev) {
   const sel = selectionFromCardEl(cardEl);
   if (!sel) return;
   const rect = cardEl.getBoundingClientRect();
-  selection = sel;
+  // Preserve the tap selection until the pointer crosses the drag threshold.
   dragState = {
+    source: sel,
     preview: null,
     offsetX: ev.clientX - rect.left,
     offsetY: ev.clientY - rect.top,
@@ -795,8 +805,8 @@ function handlePointerDown(ev) {
     pendingX: 0,
     pendingY: 0,
   };
-  if (selection.source === 'tableau') {
-    dragState.stackSpacing = getStackSpacing(state.tableau[selection.pileIndex].length);
+  if (sel.source === 'tableau') {
+    dragState.stackSpacing = getStackSpacing(state.tableau[sel.pileIndex].length);
   } else {
     dragState.stackSpacing = cardLayout.metrics.stackSpacing;
   }
@@ -808,6 +818,7 @@ function handlePointerMove(ev) {
   const dist = Math.hypot(ev.clientX - dragState.startX, ev.clientY - dragState.startY);
   if (!dragState.dragging && dist < 4) return;
   if (!dragState.dragging) {
+    selection = dragState.source;
     const cards = peekSelectedCards();
     if (cards.length === 0 || !selection) {
       dragState = null;
@@ -982,12 +993,12 @@ function attachEvents() {
 
   foundationEls.forEach((el, idx) => {
     el.addEventListener('click', () => {
-      if (state.foundations[idx].length === 0) {
-        if (selection) {
-          moveSelectionToFoundation(idx);
-        }
+      if (performance.now() < ignoreClicksUntil || state.won) return;
+      if (selection && selection.source !== 'foundation') {
+        moveSelectionToFoundation(idx);
         return;
       }
+      if (!state.foundations[idx].length) return;
       const topIndex = state.foundations[idx].length - 1;
       selection = { source: 'foundation', pileIndex: idx, cardIndex: topIndex };
       render();
@@ -995,6 +1006,7 @@ function attachEvents() {
   });
 
   tableauEl.addEventListener('click', (ev) => {
+    if (performance.now() < ignoreClicksUntil || state.won) return;
     const cardEl = ev.target instanceof HTMLElement ? ev.target.closest('.card') : null;
     const colEl = ev.target instanceof HTMLElement ? ev.target.closest('.tableau-col') : null;
     if (!colEl) return;
@@ -1016,6 +1028,8 @@ function attachEvents() {
       return;
     }
 
+    if (selection && (selection.source !== 'tableau' || selection.pileIndex !== colIndex)
+        && moveSelectionToTableau(colIndex)) return;
     const sel = { source: 'tableau', pileIndex: colIndex, cardIndex };
     handleCardClick(sel, card);
   });
@@ -1024,32 +1038,27 @@ function attachEvents() {
   newBtn.addEventListener('click', () => {
     newGame();
   });
-  autoBtn.addEventListener('click', () => {
-    setUndoSnapshot();
-    autoMoveAll();
-    state.started = true;
-    render();
-  });
+  autoBtn.addEventListener('click', autoMoveAll);
 
-  drawSelect.addEventListener('change', () => {
-    const drawValue = Number(drawSelect.value);
-    options = { ...options, drawCount: drawValue };
-    newGame();
+  bindCardSettings({
+    storageKey: 'wingames.klondike',
+    onRedeal() {
+      options = readOptions();
+      newGame();
+    },
   });
-
-  scoreSelect.addEventListener('change', () => {
-    const mode = scoreSelect.value;
-    options = { ...options, scoreMode: mode };
-    newGame();
-  });
-
+  options = readOptions();
+  function syncBankControl() {
+    keepVegasCheckbox.disabled = scoreSelect.value !== 'vegas';
+  }
+  syncBankControl();
+  scoreSelect.addEventListener('change', syncBankControl);
+  document.getElementById('options-modal').addEventListener('close', syncBankControl);
   keepVegasCheckbox.addEventListener('change', () => {
-    options = { ...options, keepVegas: keepVegasCheckbox.checked };
-    newGame();
+    options.keepVegas = keepVegasCheckbox.checked;
   });
 }
 
 attachEvents();
 newGame();
-startTimer();
 document.addEventListener('pointerdown', unlockAudio, { once: true });

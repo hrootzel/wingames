@@ -1,3 +1,4 @@
+import { readSetting, writeSetting } from './card_settings.js';
 import { courtPortrait } from './card_courts.js';
 
 // Add a stable id and label here to expose a deck in every game. All hooks are
@@ -44,14 +45,12 @@ export function mountDeckPicker(container, onChange) {
     return select.value;
   }
 
-  let saved;
-  try { saved = localStorage.getItem(STORAGE_KEY); } catch { /* Use the default. */ }
   select.addEventListener('change', () => {
     onChange(show(select.value));
-    try { localStorage.setItem(STORAGE_KEY, select.value); } catch { /* Session only. */ }
+    writeSetting(STORAGE_KEY, select.value);
   });
   window.addEventListener('storage', event => {
     if (event.key === STORAGE_KEY || event.key === null) onChange(show(event.newValue));
   });
-  return show(saved);
+  return show(readSetting(STORAGE_KEY));
 }

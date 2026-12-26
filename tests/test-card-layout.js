@@ -27,15 +27,17 @@ for (const [game, [selector, count, columns]] of Object.entries(games)) {
     const labels = () => cards.evaluateAll(nodes => nodes.map(node =>
       node.querySelector('.card-content')?.getAttribute('aria-label') ?? 'back'));
     const original = await labels();
-    const settings = page.locator('#options, #settings-toggle');
-    if (await settings.count()) await settings.tap();
+    const settings = page.getByRole('button', { name: 'Settings' });
+    await settings.tap();
+    await expect(page.getByRole('dialog', { name: 'Settings' })).toBeVisible();
     await expect(picker).toHaveValue('geometric');
     for (const style of ['classic', 'geometric']) {
       await picker.selectOption(style);
       expect(await labels()).toEqual(original);
       await expect(page.locator('.card:not([data-deck="' + style + '"])')).toHaveCount(0);
     }
-    if (await settings.count()) await page.locator('#options-close, #settings-apply').tap();
+    await page.locator('#options-close').tap();
+    await expect(page.locator('#options-modal')).toBeHidden();
     for (const [width, height] of [[390, 844], [844, 390], [320, 568], [768, 1024], [1920, 1080]]) {
       await page.setViewportSize({ width, height });
       await page.waitForTimeout(250); // Allow the debounced ResizeObserver to settle.
@@ -125,7 +127,9 @@ test('pip symmetry, readable corners and three modes at the actual card width', 
 test('Memory resets pending matches and sizes the chosen grid', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/memory.html');
+  await page.locator('#options').tap();
   await page.locator('#grid-size').selectOption('24');
+  await page.getByRole('button', { name: 'Start New Game' }).tap();
   const slots = page.locator('.memory-slot');
   const labels = await slots.evaluateAll(nodes => nodes.map(n => n.querySelector('.card-content').ariaLabel));
   await slots.first().tap();
@@ -135,7 +139,9 @@ test('Memory resets pending matches and sizes the chosen grid', async ({ page })
   await expect(page.locator('#pairs')).toHaveText('0');
   await expect(page.locator('.matched')).toHaveCount(0);
   for (const [layout, columns] of [['horizontal', 6], ['vertical', 4]]) {
+    await page.locator('#options').tap();
     await page.locator('#orientation').selectOption(layout);
+    await page.locator('#options-close').tap();
     expect(await slots.evaluateAll(nodes => new Set(nodes.map(n => n.offsetLeft)).size)).toBe(columns);
     expect(await slots.evaluateAll(nodes => nodes.every(n => {
       const r = n.getBoundingClientRect();
@@ -230,4 +236,150 @@ test('deck choice updates a live deal, survives navigation and falls back safely
   await page.evaluate(() => localStorage.setItem('wingames.deck', 'retired'));
   await page.reload();
   await expect(page.locator('#deck-style')).toHaveValue('geometric');
+});
+
+test('Klondike stages rule edits, charges once per Vegas deal and keeps appearance changes live', async ({ page }) => {
+  await page.goto('/solitaire.html');
+  await page.locator('#stock').tap();
+  const waste = page.locator('#waste .card');
+  await expect(waste).toHaveCount(3);
+  await page.locator('#options').tap();
+  await expect(page.locator('#keep-vegas')).toBeDisabled();
+  await page.selectOption('#draw-mode', '1');
+  await page.selectOption('#score-mode', 'vegas');
+  await page.selectOption('#deck-style', 'classic');
+  await page.keyboard.press('Escape');
+  await expect(page.locator('dialog')).toBeHidden();
+  await expect(waste).toHaveCount(3);
+  await expect(page.locator('#undo')).toBeEnabled();
+  await expect(page.locator('#status')).toContainText('Draw 3 | Standard');
+  await page.locator('#options').tap();
+  await expect(page.locator('#draw-mode')).toHaveValue('3');
+  await expect(page.locator('#deck-style')).toHaveValue('classic');
+  await page.selectOption('#draw-mode', '1');
+  await page.selectOption('#score-mode', 'vegas');
+  await page.check('#keep-vegas');
+  await page.getByRole('button', { name: 'Start New Game' }).tap();
+  await expect(page.locator('#score')).toHaveText('-52');
+  await page.locator('#stock').tap();
+  await expect(waste).toHaveCount(1);
+  await page.locator('#new-game').tap();
+  await expect(page.locator('#score')).toHaveText('-104');
+  await page.reload();
+  await expect(page.locator('#status')).toContainText('Draw 1 | Vegas');
+});
+
+test('Klondike recycles a three-card draw in the original order', async ({ page }) => {
+  await dealRanks(page, []);
+  await page.goto('/solitaire.html');
+  const draw = () => page.locator('#stock').tap();
+  const ranks = () => page.locator('#waste .corner.top').allTextContents();
+  await draw();
+  expect(await ranks()).toEqual(['K', 'Q', 'J']);
+  for (let i = 0; i < 8; i++) await draw();
+  await expect(page.locator('#waste .card')).toHaveCount(0);
+  await draw();
+  expect(await ranks()).toEqual(['K', 'Q', 'J']);
+});
+
+for (const [game, from, to] of [['solitaire', 4, 1], ['spider', 0, 2]]) {
+  test(game + ' supports tapping an occupied destination and dragging after undo', async ({ page }) => {
+    await dealRanks(page, []);
+    await page.goto('/' + game + '.html');
+    const source = page.locator('.tableau-col').nth(from).locator('.card:last-child');
+    const target = page.locator('.tableau-col').nth(to).locator('.card:last-child');
+    const label = await source.locator('.card-content').getAttribute('aria-label');
+    await source.tap();
+    await target.tap();
+    await expect(target.locator('.card-content')).toHaveAttribute('aria-label', label);
+    await page.locator('#undo').tap();
+    await source.dragTo(target);
+    await expect(target.locator('.card-content')).toHaveAttribute('aria-label', label);
+  });
+}
+
+test('Blackjack settings isolate keyboard shortcuts and defer rule changes', async ({ page }) => {
+  await page.addInitScript(() => { Math.random = () => 0.99999; });
+  await page.goto('/blackjackmd.html');
+  await page.locator('#deal').tap();
+  await page.locator('#options').tap();
+  await page.check('#opt-european');
+  await page.keyboard.press('h');
+  await page.keyboard.press('s');
+  await expect(page.locator('#player-hands .card')).toHaveCount(2);
+  await page.mouse.click(5, 5);
+  await expect(page.locator('dialog')).toBeHidden();
+  await expect(page.locator('#stand')).toBeEnabled();
+  await page.locator('#stand').tap();
+  await page.locator('#deal').tap();
+  await expect(page.locator('#dealer-hand .card')).toHaveCount(1);
+});
+
+test('Klondike follows a manually placed ace and preserves Undo on an empty auto move', async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('wingames.klondike', JSON.stringify({ 'draw-mode': '1' }));
+    // Leave the ace of clubs on the tableau and put its two on top of stock.
+    let first = true;
+    Math.random = () => {
+      if (!first) return 0.99999;
+      first = false;
+      return 1.5 / 52;
+    };
+  });
+  await page.goto('/solitaire.html');
+  const foundation = page.locator('.foundation').last();
+  await page.locator('.tableau-col').first().locator('.card').tap();
+  await foundation.tap();
+  await expect(foundation.locator('.corner.top')).toHaveText('A');
+  await page.locator('#stock').tap();
+  await page.locator('#waste .card').tap();
+  await foundation.tap();
+  await expect(foundation.locator('.corner.top')).toHaveText('2');
+  await page.locator('#undo').tap();
+  await page.locator('#auto-move').tap();
+  // Both the waste two and the exposed three belong on the same ace.
+  await expect(foundation.locator('.corner.top')).toHaveText('3');
+  await page.locator('#auto-move').tap();
+  await page.locator('#undo').tap();
+  await expect(foundation.locator('.corner.top')).toHaveText('A');
+});
+
+test('FreeCell honors the supermove toggle for taps and protects a pending deal mode', async ({ page }) => {
+  await page.goto('/freecell.html');
+  await page.locator('#select-game').tap();
+  await page.locator('#select-game-input').fill('6');
+  await page.locator('#select-game-ok').tap();
+  const columns = page.locator('.tableau-col');
+  const six = columns.nth(1).locator('.card:last-child');
+  const seven = columns.nth(4).locator('.card:last-child');
+  await six.tap();
+  await seven.tap();
+  await expect(seven.locator('.corner.top')).toHaveText('6');
+  await page.locator('#options').tap();
+  await page.selectOption('#opt-deal-mode', 'random');
+  await page.uncheck('#opt-supermove');
+  await expect(page.locator('#opt-disable-cap')).toBeDisabled();
+  await expect(page.locator('#opt-deal-mode')).toHaveValue('random');
+  await page.locator('#options-close').tap();
+  await expect(page.locator('#deal-number')).toHaveText('6');
+  await columns.nth(4).locator('.card:nth-last-child(2)').tap({ position: { x: 8, y: 6 } });
+  await expect(page.locator('.card.selected')).toHaveCount(0);
+});
+
+test('Golf keeps the current hole on dismissal and applies changed rules together', async ({ page }) => {
+  await page.goto('/golf.html');
+  await page.locator('#stock').tap();
+  const remaining = await page.locator('.stock-count').textContent();
+  await page.locator('#options').tap();
+  await page.check('#opt-start-empty');
+  await page.selectOption('#opt-holes', '9');
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.stock-count')).toHaveText(remaining);
+  await page.locator('#options').tap();
+  await expect(page.locator('#opt-start-empty')).not.toBeChecked();
+  await page.check('#opt-start-empty');
+  await page.selectOption('#opt-holes', '9');
+  await page.getByRole('button', { name: 'Start New Game' }).tap();
+  await expect(page.locator('#waste .card')).toHaveCount(0);
+  await expect(page.locator('#hole-row')).toBeVisible();
 });

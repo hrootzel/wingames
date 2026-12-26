@@ -492,3 +492,25 @@
   .card-game .subtitle { display: none; }
   .card-game .app-header { align-items: center; }
 }
+
+.card-game .card-settings {
+  margin: auto;
+  width: min(360px, 94vw);
+  min-width: 0;
+  max-width: 94vw;
+  border: 0;
+  color-scheme: light;
+}
+
+.card-settings::backdrop { background: rgba(15, 23, 42, 0.65); }
+.card-settings .ms-modal-body label:not(.checkbox) { justify-content: space-between; }
+.card-settings .ms-modal-body label.checkbox { flex-wrap: nowrap; }
+.card-settings .ms-modal-body input[type="checkbox"] { margin: 0; flex: none; }
+.card-settings .ms-modal-body select { min-width: 132px; margin: 0; }
+.card-settings .ms-modal-actions { flex-wrap: wrap; }
+@media (max-height: 440px) {
+  .card-settings .ms-modal-body { gap: 7px; }
+  .card-settings .ms-modal-actions, .card-settings > .modal-hint { margin-top: 8px; }
+}
+.card-settings > .modal-hint { margin-top: 14px; }
+.card-settings label:has(:disabled) { opacity: 0.6; }

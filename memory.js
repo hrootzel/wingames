@@ -1,3 +1,4 @@
+import { bindCardSettings } from './card_settings.js';
 import { createGameCardRenderer, SUITS } from './card_renderer.js';
 import { CardLayout } from './card_layout.js';
 
@@ -11,7 +12,7 @@ const newBtn = document.getElementById('new-game');
 const gridSizeSelect = document.getElementById('grid-size');
 const orientationSelect = document.getElementById('orientation');
 
-const cardRenderer = createGameCardRenderer('.bottom-controls', updateGrid);
+const cardRenderer = createGameCardRenderer(updateGrid);
 const cardLayout = new CardLayout();
 
 let state = null;
@@ -200,7 +201,7 @@ gridEl.addEventListener('click', (e) => {
 });
 
 newBtn.addEventListener('click', newGame);
-gridSizeSelect.addEventListener('change', newGame);
+bindCardSettings({ storageKey: 'wingames.memory', onRedeal: newGame });
 orientationSelect.addEventListener('change', resizeGrid);
 cardLayout.init({ observeElements: [gridEl] });
 newGame();

@@ -14,6 +14,7 @@
         <h1>Video Poker</h1>
         <p class="subtitle">9-6 Jacks or Better</p>
       </div>
+      <button id="options" class="icon-button" aria-label="Settings" title="Settings" aria-haspopup="dialog" aria-controls="options-modal">&#9881;</button>
     </header>
 
     <div class="hud">
@@ -61,6 +62,17 @@
       Payouts use the 9-6 Jacks or Better pay table for a fixed 5-coin bet.
     </p>
   </div>
+
+  <dialog id="options-modal" class="card-settings ms-modal-card" aria-labelledby="options-title">
+    <header class="ms-modal-header">
+      <h2 id="options-title">Settings</h2>
+    </header>
+    <div class="ms-modal-body">
+    </div>
+    <div class="ms-modal-actions">
+      <button id="options-close">Close</button>
+    </div>
+  </dialog>
 
   <script type="module" src="videopoker.js"></script>
 </body>

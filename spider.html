@@ -15,19 +15,11 @@
         <h1>Spider Solitaire</h1>
         <p class="subtitle">Drag or click to move suited runs.</p>
       </div>
-      <div class="options-row header-options">
-        <label>Difficulty
-          <select id="difficulty">
-            <option value="1">1 suit (easy)</option>
-            <option value="2">2 suits (normal)</option>
-            <option value="4">4 suits (hard)</option>
-          </select>
-        </label>
-      </div>
       <div class="quick-stats">
         <div>Completed: <span id="completed">0</span> / 8</div>
         <div>Deals left: <span id="deals">5</span></div>
       </div>
+      <button id="options" class="icon-button" aria-label="Settings" title="Settings" aria-haspopup="dialog" aria-controls="options-modal">&#9881;</button>
     </header>
 
     <div class="hud">
@@ -72,6 +64,24 @@
       Click a face-up run to select, then click another column (or drag) to move it. You can drop on any card that is one higher, or any empty column. Deal adds one face-up card to each column (only when no column is empty). Complete a suited King to Ace run to remove it; finish 8 runs to win.
     </p>
   </div>
+
+  <dialog id="options-modal" class="card-settings ms-modal-card" aria-labelledby="options-title">
+    <header class="ms-modal-header">
+      <h2 id="options-title">Settings</h2>
+    </header>
+    <div class="ms-modal-body">
+      <label>Difficulty
+        <select id="difficulty" data-redeal>
+          <option value="1">1 suit (easy)</option>
+          <option value="2">2 suits (normal)</option>
+          <option value="4">4 suits (hard)</option>
+        </select>
+      </label>
+    </div>
+    <div class="ms-modal-actions">
+      <button id="options-close">Close</button>
+    </div>
+  </dialog>
 
   <script type="module" src="spider.js"></script>
 </body>

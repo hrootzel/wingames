@@ -1,5 +1,6 @@
 // Video Poker (9-6 Jacks or Better).
 
+import { bindCardSettings } from './card_settings.js';
 import { SfxEngine } from './sfx_engine.js';
 import { BANK_VIDEO_POKER } from './card_sfx_banks.js';
 import { CardLayout } from './card_layout.js';
@@ -32,7 +33,7 @@ const dealBtn = document.getElementById('deal');
 const newGameBtn = document.getElementById('new-game');
 
 const sfx = new SfxEngine({ master: 0.6 });
-const cardRenderer = createGameCardRenderer('.vp-controls', renderCards);
+const cardRenderer = createGameCardRenderer(renderCards);
 let audioUnlocked = false;
 
 cardRenderer.applyRowClasses(cardsEl);
@@ -331,6 +332,7 @@ function render() {
 }
 
 function attachEvents() {
+  bindCardSettings();
   dealBtn.addEventListener('click', () => {
     if (state.roundEnded) {
       dealNewHand();
