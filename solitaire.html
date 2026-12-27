@@ -7,13 +7,14 @@
   <title>Klondike Solitaire</title>
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="solitaire.css">
+  <link rel="stylesheet" href="solitaire_ui.css">
 </head>
 <body>
   <div id="app">
     <header class="app-header compact-header">
       <div>
         <h1>Solitaire</h1>
-        <p class="subtitle">Classic Klondike</p>
+        <p class="subtitle">Klondike</p>
       </div>
       <div class="quick-stats">
         <div>Score: <span id="score">0</span></div>
@@ -24,7 +25,7 @@
 
     <div class="hud">
       <div class="status-row">
-        <span id="status">Ready</span>
+        <span id="status" role="status">Ready</span>
       </div>
     </div>
 
@@ -57,15 +58,11 @@
 
     <div class="control-group bottom-controls">
       <button id="new-game">New Game</button>
-      <button id="auto-move">Auto move</button>
+      <button id="auto-move">Auto Move</button>
       <button id="undo" disabled>Undo</button>
     </div>
 
-    <p class="tips">
-      Click the stock to draw. Click a face-up card to select a stack, then click another stack or empty spot to move.
-      Double-click a top face-up card to send it to a foundation. Auto move pushes obvious cards to the foundations.
-      Undo reverts the last action (including draws).
-    </p>
+    <p id="instructions" hidden>Build each suit from ace to king. Select a face-up card, then its destination, or drag a descending run of alternating colors. Only kings and runs led by a king can fill empty columns. Draw from the stock when needed. Double-click an exposed card to send it to a foundation, or use Auto Move.</p>
   </div>
 
   <dialog id="options-modal" class="card-settings ms-modal-card" aria-labelledby="options-title">
@@ -95,6 +92,7 @@
     </div>
   </dialog>
 
+  <script type="module" src="solitaire_ui.js"></script>
   <script type="module" src="solitaire.js"></script>
 </body>
 </html>

@@ -1,3 +1,5 @@
+import { createSession } from './card_session.js';
+import { pyramidHint } from './card_hints.js';
 import { bindCardSettings } from './card_settings.js';
 import { createGameCardRenderer, SUITS } from './card_renderer.js';
 import { CardLayout } from './card_layout.js';
@@ -13,7 +15,7 @@ const optShowHints = document.getElementById('opt-show-hints');
 const cardRenderer = createGameCardRenderer(render);
 const cardLayout = new CardLayout();
 
-let state = null, undoSnapshot = null, selected = null, showHints = false;
+let state = null, selected = null, showHints = false;
 
 const ROWS = 7;
 
@@ -47,11 +49,11 @@ function deal() {
   return { pyramid, stock: deck, waste: [wasteCard], score: 0, moves: 0 };
 }
 
-function clone(o) { return JSON.parse(JSON.stringify(o)); }
 
 function newGame() {
+  session.abandon();
   state = deal();
-  undoSnapshot = null;
+  session.start();
   selected = null;
   render();
   statusEl.textContent = 'Ready';
@@ -77,7 +79,6 @@ function removeWasteTop() {
   return state.waste.pop();
 }
 
-function setUndo() { undoSnapshot = clone(state); }
 
 function trySelect(loc) {
   if (pyramidEmpty()) return;
@@ -86,7 +87,7 @@ function trySelect(loc) {
   
   // King removes alone
   if (card.value === 13) {
-    setUndo();
+    session.before();
     if (loc.type === 'pyramid') removePyramidCard(loc.r, loc.c);
     else removeWasteTop();
     state.score += 13;
@@ -117,7 +118,7 @@ function trySelect(loc) {
 
   // Try to pair
   if (canPair(selected.card.value, card.value)) {
-    setUndo();
+    session.before();
     if (selected.type === 'pyramid') removePyramidCard(selected.r, selected.c);
     else removeWasteTop();
     if (loc.type === 'pyramid') removePyramidCard(loc.r, loc.c);
@@ -141,7 +142,7 @@ function flipStock() {
     statusEl.textContent = 'Stock empty.';
     return;
   }
-  setUndo();
+  session.before();
   state.waste.push(state.stock.pop());
   state.moves++;
   selected = null;
@@ -150,14 +151,6 @@ function flipStock() {
   checkWin();
 }
 
-function undo() {
-  if (!undoSnapshot) return;
-  state = clone(undoSnapshot);
-  undoSnapshot = null;
-  selected = null;
-  render();
-  statusEl.textContent = 'Undid last move.';
-}
 
 function pyramidEmpty() {
   for (let r = 0; r < ROWS; r++) {
@@ -191,8 +184,12 @@ function hasLegalMoves() {
 
 function checkWin() {
   if (pyramidEmpty()) {
+    state.won = true;
+    session.finish();
     statusEl.textContent = '🎉 You cleared the pyramid!';
   } else if (!hasLegalMoves()) {
+    state.blocked = true;
+    session.finish();
     statusEl.textContent = 'No moves left. Game over.';
   }
 }
@@ -204,7 +201,7 @@ function render() {
   renderWaste();
   scoreEl.textContent = state.score;
   movesEl.textContent = state.moves;
-  document.getElementById('undo').disabled = !undoSnapshot;
+  session.rendered();
 }
 
 function createSlot(attrs) {
@@ -236,7 +233,7 @@ function renderPyramid() {
         if (free) {
           const isSelected = selected && selected.type === 'pyramid' && selected.r === r && selected.c === c;
           el.classList.toggle('selected', isSelected);
-          el.classList.toggle('playable', showHints && !isSelected && isPlayable(card));
+          el.classList.toggle('playable', !isSelected && (selected ? canPair(selected.card.value, card.value) : showHints && isPlayable(card)));
           el.style.pointerEvents = 'auto';
         } else {
           el.style.pointerEvents = 'none';
@@ -268,7 +265,7 @@ function renderWaste() {
     cardRenderer.resetCardInlineStyles(el);
     const isSelected = selected && selected.type === 'waste';
     el.classList.toggle('selected', isSelected);
-    el.classList.toggle('playable', showHints && !isSelected && isPlayable(top));
+    el.classList.toggle('playable', !isSelected && (selected ? canPair(selected.card.value, top.value) : showHints && isPlayable(top)));
     el.dataset.locType = 'waste';
     wasteEl.appendChild(el);
   }
@@ -290,12 +287,24 @@ wasteEl.addEventListener('click', e => {
 
 stockEl.addEventListener('click', flipStock);
 document.getElementById('flip-stock').addEventListener('click', flipStock);
-document.getElementById('new-game').addEventListener('click', newGame);
-document.getElementById('undo').addEventListener('click', undo);
+document.getElementById('new-game').addEventListener('click', () => session.requestNew(newGame));
+
+const session = createSession({
+  game: 'pyramid',
+  mode: () => 'Pyramid',
+  current: () => state,
+  suggest: () => pyramidHint(state, isFree, selected),
+  restore(saved, message) {
+    state = saved;
+    selected = null;
+    render();
+    statusEl.textContent = state.won ? 'You cleared the pyramid!' : state.blocked ? 'No moves left. Game over.' : message;
+  },
+});
 
 bindCardSettings({ storageKey: 'wingames.pyramid' });
 showHints = optShowHints.checked;
 optShowHints.addEventListener('change', () => { showHints = optShowHints.checked; render(); });
 
 cardLayout.init({ constraints: [{ columns: 7, gapless: true, element: pyramidEl }], observeElements: [pyramidEl], onUpdate: () => state && render() });
-newGame();
+if (!session.resume()) newGame();

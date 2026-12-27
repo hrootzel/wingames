@@ -23,10 +23,6 @@
   --mj-icon-border: #6b7280;
   --mj-canvas-wrap-bg: #8f949b;
   --mj-canvas-bg: #a2a8af;
-  --mj-tile-base: #d7c6b0;
-  --mj-dragon-red: #d9b3b0;
-  --mj-dragon-green: #b8d2b6;
-  --mj-dragon-white: #e6dacb;
 }
 
 body.mahjong {
@@ -74,10 +70,6 @@ body.mahjong[data-theme="light"] {
   --mj-icon-border: rgba(15, 23, 42, 0.3);
   --mj-canvas-wrap-bg: #f3f4f6;
   --mj-canvas-bg: #e5e7eb;
-  --mj-tile-base: #f8f5ec;
-  --mj-dragon-red: #ffe6e6;
-  --mj-dragon-green: #e6ffef;
-  --mj-dragon-white: #f7f3e9;
 }
 .mahjong-board {
   background: var(--mj-panel);
@@ -200,6 +192,8 @@ body.mahjong[data-theme="light"] {
   border-radius: 14px;
   border: 1px solid var(--mj-modal-border);
   width: min(92vw, 460px);
+  max-height: 94vh;
+  overflow-y: auto;
   padding: 16px;
   box-shadow: 0 24px 40px rgba(0, 0, 0, 0.45);
 }

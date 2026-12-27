@@ -1,76 +1,123 @@
 <!doctype html>
-<html lang="en" class="card-game">
+<html lang="en" class="card-game bj-table">
 <head>
-  <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta charset="UTF-8">
-  <meta name="color-scheme" content="dark">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Blackjack, M.D.</title>
   <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="card_casino.css">
   <link rel="stylesheet" href="blackjackmd.css">
 </head>
-<body class="blackjackmd">
-  <div id="app">
-    <header class="app-header">
-      <div>
-        <h1>Blackjack, M.D.</h1>
-        <p class="subtitle">
-          Blackjack trainer.
-          <a href="https://wizardofodds.com/games/blackjack/strategy/calculator/" target="_blank" rel="noopener noreferrer">Odds Calculator.</a>
-        </p>
+<body class="blackjackmd casino">
+  <main id="app">
+    <header class="masthead">
+      <div class="brand">
+        <span class="chip" aria-hidden="true">♠︎</span>
+        <div>
+          <h1>Blackjack, M.D.</h1>
+          <div class="variant" id="rules-summary">Blackjack trainer</div>
+        </div>
       </div>
-      <button id="options" class="icon-button" aria-label="Settings" title="Settings" aria-haspopup="dialog" aria-controls="options-modal">&#9881;</button>
+      <nav aria-label="Game tools">
+        <button data-open="stats" title="Session stats" aria-label="Session stats">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20v-7m7 7V4m7 16V9" stroke-width="3.5"/></svg>
+        </button>
+        <button data-open="help" title="How to play" aria-label="How to play">?</button>
+        <button id="options" aria-label="Settings" title="Settings" aria-haspopup="dialog" aria-controls="options-modal">&#9881;&#xfe0e;</button>
+      </nav>
     </header>
 
-    <div class="hud">
-      <div class="status-row">
-        <span id="status">Place your bet and deal.</span>
-      </div>
-    </div>
-
     <div class="board">
-      <div id="dealer-box" class="hand">
-        <div class="hand-header">
-          <span>Dealer</span>
-          <span class="hand-status" id="dealer-status"></span>
+      <div class="meters">
+        <div>Bank<strong id="bank"></strong></div>
+        <div id="stake">Bet<strong id="wager"></strong></div>
+        <div>Net result<strong id="net"></strong></div>
+      </div>
+
+      <section class="felt" aria-label="Blackjack table">
+        <div id="dealer-box">
+          <h2>Dealer <span id="dealer-status"></span></h2>
+          <div id="dealer-hand" class="hand-cards"></div>
         </div>
-        <div id="dealer-hand" class="hand-cards"></div>
-        <div class="hand-outcome" id="dealer-outcome"></div>
-      </div>
+        <div class="inscription">Blackjack pays 3 to 2</div>
+        <div id="player-hands"></div>
+      </section>
 
-      <div class="label" style="margin-top:12px;">Player</div>
-      <div id="player-hands" class="hands"></div>
+      <aside class="casino-panel">
+        <h2>Table rules</h2>
+        <dl id="rules"></dl>
+        <h2>Session</h2>
+        <dl id="summary"></dl>
+        <button data-open="stats">View details</button>
+      </aside>
+
+      <div class="console">
+        <div id="status" role="status"></div>
+        <div id="betting">
+          <div id="chips" aria-label="Add to bet">
+            <button value="1">$1</button>
+            <button value="5">$5</button>
+            <button value="10">$10</button>
+            <button value="25">$25</button>
+            <button value="100">$100</button>
+          </div>
+          <div class="editor">
+            <button id="clear">Clear</button>
+            <label>Bet $<input id="bet" type="number" inputmode="numeric" value="10" min="1" step="1"></label>
+            <button id="repeat">Repeat bet</button>
+          </div>
+        </div>
+        <div class="actions" id="decisions">
+        <button id="hint" aria-pressed="false" disabled>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18c0-4-4-4-4-9a7 7 0 1 1 14 0c0 5-4 5-4 9ZM10 22h4M12 18v-7m-2-2 2 2 2-2"/></svg>
+          Hint
+        </button>
+          <button id="surrender">Surrender</button>
+          <button id="split">Split</button>
+          <button id="double">Double</button>
+          <button id="stand">Stand</button>
+          <button id="hit">Hit</button>
+        </div>
+        <div id="next">
+          <button id="new-round">Change bet</button>
+          <button id="deal">Deal</button>
+          <button id="restart">New session</button>
+        </div>
+      </div>
     </div>
+    <footer><kbd>Space</kbd> Deal <kbd>H</kbd> Hit <kbd>S</kbd> Stand <kbd>O</kbd> Double <kbd>P</kbd> Split <kbd>R</kbd> Surrender <kbd>?</kbd> Hint</footer>
+  </main>
 
-    <div class="blackjack-footer">
-      <div class="blackjack-stats">
-        <div>Bank: $<span id="bank">1000</span></div>
-        <div>Bet: $<input id="bet" type="number" value="10" min="1" step="1"></div>
-      </div>
-      <div class="control-group blackjack-actions">
-        <button id="new-round" disabled>New Round</button>
-        <button id="hint" disabled>Hint</button>
-        <button id="surrender" disabled>Surrender</button>
-        <button id="split" disabled>Split</button>
-        <button id="double" disabled>Double</button>
-        <button id="deal">Deal</button>
-        <button id="stand" disabled>Stand</button>
-        <button id="hit" disabled>Hit</button>
-      </div>
-    </div>
-
-    <p class="tips">
-      Place your bet and click Deal. Use Hit, Stand, Double, Split, or Surrender as needed. Click Hint for basic strategy advice.
-      Adjust rules in the settings (⚙) to match your preferred casino conditions.
-      Keyboard: D/Space = Deal, H = Hit, S = Stand, O = Double, P = Split, R = Surrender, ? = Hint.
-    </p>
-  </div>
-
+  <dialog id="help" aria-labelledby="help-title">
+    <h2 id="help-title">How to play</h2>
+    <p>Add chips or enter a whole-dollar bet, then deal. Beat the dealer without going over 21. A soft total counts one ace as 11.</p>
+    <p>Hit takes a card. Stand ends your turn. Double adds an equal bet for one final card. Split equal ranks into separate hands, up to four. Split aces can be hit. Only the original two cards qualify for a 3:2 blackjack.</p>
+    <p>If enabled, surrender returns half your bet on two cards. With no hole card, surrender comes before a dealer blackjack check. A dealer blackjack takes all other wagers except a matching natural.</p>
+    <p>Hint marks a suggested action. Trainer mode pauses on a different choice. Both use basic strategy for the table rules, without counting the shoe.</p>
+    <p>D or Space deals. H hits, S stands, O doubles, P splits, R surrenders and ? toggles Hint.</p>
+    <a href="https://wizardofodds.com/games/blackjack/strategy/calculator/" target="_blank" rel="noopener noreferrer">Strategy calculator</a>
+    <form method="dialog"><button>Close</button></form>
+  </dialog>
+  <dialog id="stats" aria-labelledby="stats-title">
+    <h2 id="stats-title">Session stats</h2>
+    <dl id="results"></dl>
+    <p>Each split hand counts separately. Accuracy measures agreement with basic strategy. Decisions after a hint or trainer warning count as assisted.</p>
+    <form method="dialog"><button>Close</button></form>
+  </dialog>
+  <dialog id="review" aria-labelledby="review-title">
+    <h2 id="review-title">Review your decision</h2>
+    <p id="explanation"></p>
+    <form method="dialog"><button value="suggested"></button><button value="original"></button></form>
+  </dialog>
   <dialog id="options-modal" class="card-settings ms-modal-card" aria-labelledby="options-title">
     <header class="ms-modal-header">
       <h2 id="options-title">Settings</h2>
     </header>
     <div class="ms-modal-body">
-      <p class="modal-hint">Rule changes apply to the next hand.</p>
+      <label class="checkbox"><input type="checkbox" id="trainer">Trainer mode</label>
+      <label class="checkbox"><input type="checkbox" id="instant">Instant play</label>
+      <label class="checkbox" id="haptic-option"><input type="checkbox" id="haptic">Vibrate on action</label>
+      <p>Rule changes apply on the next deal.</p>
       <label>Decks in shoe
         <select id="decks">
           <option value="1">1</option>

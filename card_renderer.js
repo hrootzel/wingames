@@ -146,6 +146,8 @@ export class CardRenderer {
     const { faceUp, className, dataset, skin, size } = options;
     Object.assign(el.dataset, dataset);
     el.dataset.deck = this.deckId;
+    if (card?.id != null) el.dataset.cardId = card.id;
+    else delete el.dataset.cardId;
     if (skin) el.dataset.skin = skin;
     if (size) el.dataset.size = size;
 

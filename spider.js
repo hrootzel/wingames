@@ -1,4 +1,7 @@
-﻿// Spider Solitaire in plain JS, reusing the card rendering styles from solitaire.
+import { createSession } from './card_session.js';
+import { tableauHint, stockHint } from './card_hints.js';
+import { motionEnabled } from './card_effects.js';
+// Spider Solitaire in plain JS, reusing the card rendering styles from solitaire.
 // Click or drag suited descending runs; deal adds one card to each column.
 
 import { bindCardSettings } from './card_settings.js';
@@ -35,7 +38,6 @@ const dealsEl = document.getElementById('deals');
 const statusEl = document.getElementById('status');
 const newBtn = document.getElementById('new-game');
 const dealBtn = document.getElementById('deal');
-const undoBtn = document.getElementById('undo');
 const difficultySelect = document.getElementById('difficulty');
 
 let state;
@@ -43,37 +45,7 @@ let selection = null;
 let dragState = null;
 const dragPreviewCache = createDragPreviewCache();
 let ignoreClicksUntil = 0;
-let undoSnapshot = null;
 let winFx = null;
-
-function cloneState(value) {
-  return JSON.parse(JSON.stringify(value));
-}
-
-function updateUndoButton() {
-  if (!undoBtn) return;
-  undoBtn.disabled = !undoSnapshot;
-}
-
-function pushUndo() {
-  undoSnapshot = cloneState(state);
-  updateUndoButton();
-}
-
-function undo() {
-  if (!undoSnapshot) return;
-  unlockAudio();
-  sfx.play(BANK_SPIDER, 'undo');
-  stopWinCelebration();
-  clearDragPreview();
-  dragState = null;
-  selection = null;
-  state = undoSnapshot;
-  undoSnapshot = null;
-  render();
-  updateStatus('Undid.');
-  updateUndoButton();
-}
 
 function createDeck(difficulty) {
   const suitsUsed = difficulty === 1 ? ['spades'] : (difficulty === 2 ? ['spades', 'hearts'] : SUITS);
@@ -113,11 +85,10 @@ function dealInitial(difficulty) {
 }
 
 function newGame() {
+  session.abandon();
   stopWinCelebration();
   selection = null;
   dragState = null;
-  undoSnapshot = null;
-  updateUndoButton();
   const difficulty = Number(difficultySelect.value);
   const { tableau, stock } = dealInitial(difficulty);
   state = {
@@ -129,6 +100,7 @@ function newGame() {
     completedCards: [],
     won: false,
   };
+  session.start();
   updateStatus('Ready');
   render();
 }
@@ -150,11 +122,10 @@ function checkForWin() {
   if (!state || state.won) return;
   if (state.completed !== 8) return;
   state.won = true;
-  undoSnapshot = null;
-  updateUndoButton();
   statusEl.textContent = 'You win!';
   sfx.play(BANK_SPIDER, 'win');
-  startWinCelebration();
+  session.finish();
+  if (motionEnabled()) startWinCelebration();
 }
 
 function stopWinCelebration() {
@@ -368,6 +339,11 @@ function render() {
 
   completedEl.textContent = String(state.completed);
   dealsEl.textContent = String(dealsLeft);
+  dealBtn.disabled = !dealsLeft || state.won;
+  const empty = state.tableau.filter(col => !col.length).length;
+  dealBtn.title = empty ? 'Fill empty columns before dealing.' : 'Deal one card per column';
+  document.getElementById('run-progress').value = state.completed;
+  session.rendered();
 }
 
 function canDragFrom(colIdx, cardIdx) {
@@ -405,7 +381,7 @@ function moveSelectionTo(colIdx, fromDrag = false) {
     return false;
   }
 
-  pushUndo();
+  session.before();
   state.tableau[col] = fromStack.slice(0, index);
   state.tableau[colIdx] = state.tableau[colIdx].concat(moving);
 
@@ -440,11 +416,25 @@ function checkCompletedRuns(colIdx) {
   for (let i = stack.length - 1; i > 0; i--) {
     const cur = stack[i];
     const prev = stack[i - 1];
-    if (prev.value === cur.value + 1 && prev.suit === cur.suit) {
+    if (!prev.faceUp || !cur.faceUp || prev.value !== cur.value + 1 || prev.suit !== cur.suit) break;
+    {
       run += 1;
       if (run === 13) {
         const suit = prev.suit;
         const runCards = stack.slice(i - 1);
+        if (motionEnabled()) {
+          const slot = completedAcesEl.children[state.completed];
+          const start = tableauEl.children[colIdx].getBoundingClientRect();
+          const end = slot.getBoundingClientRect();
+          const marker = buildCardVisual(runCards.at(-1));
+          marker.classList.add('collected-run');
+          marker.style.left = start.left + 'px';
+          marker.style.top = start.top + 'px';
+          document.body.append(marker);
+          marker.animate([{ opacity: 1 }, {
+            translate: (end.left - start.left) + 'px ' + (end.top - start.top) + 'px', opacity: .2,
+          }], { duration: 290, easing: 'ease-in' }).onfinish = () => marker.remove();
+        }
         // remove run
         state.tableau[colIdx] = stack.slice(0, i - 1);
         state.completed += 1;
@@ -456,8 +446,6 @@ function checkCompletedRuns(colIdx) {
         if (newTop) newTop.faceUp = true;
         return suit;
       }
-    } else {
-      run = 1;
     }
   }
   return null;
@@ -475,7 +463,7 @@ function dealFromStock() {
     sfx.play(BANK_SPIDER, 'invalid');
     return;
   }
-  pushUndo();
+  session.before();
   selection = null;
   let dealt = 0;
   for (let i = 0; i < 10; i++) {
@@ -663,13 +651,6 @@ function attachEvents() {
     dealFromStock();
   });
 
-  if (undoBtn) undoBtn.addEventListener('click', undo);
-  document.addEventListener('keydown', (ev) => {
-    if ((ev.ctrlKey || ev.metaKey) && (ev.key === 'z' || ev.key === 'Z')) {
-      ev.preventDefault();
-      undo();
-    }
-  });
 
   // Initialize layout system
   cardLayout.init({
@@ -678,11 +659,32 @@ function attachEvents() {
     onUpdate: () => state && render(),
   });
 
-  newBtn.addEventListener('click', () => newGame());
+  newBtn.addEventListener('click', () => session.requestNew(() => newGame()));
   dealBtn.addEventListener('click', () => dealFromStock());
   bindCardSettings({ storageKey: 'wingames.spider', onRedeal: newGame });
 }
 
+const session = createSession({
+  game: 'spider',
+  mode: () => 'Spider · ' + difficultySelect.value + (difficultySelect.value === '1' ? ' suit' : ' suits'),
+  current: () => state,
+  restore(saved, message) {
+    stopWinCelebration();
+    clearDragPreview();
+    dragState = selection = null;
+    state = saved;
+    render();
+    updateStatus(state.won ? 'You win!' : message);
+  },
+  suggest: () => tableauHint(state, {
+    canPlace: (card, stack) => canDropOn(stack, card),
+    movable: (_, stack, col, index) => canDragFrom(col, index),
+    spider: true,
+    draw: () => state.stock.length && state.tableau.every(stack => stack.length)
+      ? stockHint('Deal a new row.') : undefined,
+  }),
+});
+
 attachEvents();
-newGame();
+if (!session.resume()) newGame();
 document.addEventListener('pointerdown', unlockAudio, { once: true });

@@ -1,23 +1,13 @@
 // Video Poker (9-6 Jacks or Better).
 
-import { bindCardSettings } from './card_settings.js';
+import { bindCasino, showRows, ignoreShortcut, haptic } from './card_casino.js';
+import { motionEnabled, dealCard, burstStars, glow, countPayout, clearEffects } from './card_effects.js';
 import { SfxEngine } from './sfx_engine.js';
 import { BANK_VIDEO_POKER } from './card_sfx_banks.js';
 import { CardLayout } from './card_layout.js';
-import { createGameCardRenderer, SUITS } from './card_renderer.js';
+import { createGameCardRenderer, formatCardLabel, SUITS } from './card_renderer.js';
 
-const BET = 5;
-const PAY_TABLE = [
-  { key: 'Royal Flush', label: 'ROYAL FLUSH', payouts: [250, 500, 750, 1000, 4000] },
-  { key: 'Straight Flush', label: 'STRAIGHT FLUSH', payouts: [50, 100, 150, 200, 250] },
-  { key: 'Four of a Kind', label: '4 OF A KIND', payouts: [25, 50, 75, 100, 125] },
-  { key: 'Full House', label: 'FULL HOUSE', payouts: [9, 18, 27, 36, 45] },
-  { key: 'Flush', label: 'FLUSH', payouts: [6, 12, 18, 24, 30] },
-  { key: 'Straight', label: 'STRAIGHT', payouts: [4, 8, 12, 16, 20] },
-  { key: 'Three of a Kind', label: '3 OF A KIND', payouts: [3, 6, 9, 12, 15] },
-  { key: 'Two Pair', label: '2 PAIR', payouts: [2, 4, 6, 8, 10] },
-  { key: 'Jacks or Better', label: 'JACKS OR BETTER', payouts: [1, 2, 3, 4, 5] },
-];
+import { BET, PAY_TABLE, evaluateHand, analyzeHolds } from './videopoker_engine.js';
 
 const BIG_WIN_HANDS = new Set(['Royal Flush', 'Straight Flush', 'Four of a Kind']);
 
@@ -26,10 +16,11 @@ const betEl = document.getElementById('bet');
 const winEl = document.getElementById('win');
 const statusEl = document.getElementById('status');
 const handNameEl = document.getElementById('hand-name');
-const handOutcomeEl = document.getElementById('hand-outcome');
+const byId = id => document.getElementById(id);
 const cardsEl = document.getElementById('cards');
 const paytableEl = document.getElementById('paytable');
 const dealBtn = document.getElementById('deal');
+const hintBtn = document.getElementById('hint');
 const newGameBtn = document.getElementById('new-game');
 
 const sfx = new SfxEngine({ master: 0.6 });
@@ -37,13 +28,14 @@ const cardRenderer = createGameCardRenderer(renderCards);
 let audioUnlocked = false;
 
 cardRenderer.applyRowClasses(cardsEl);
-new CardLayout({ maxScale: 1 }).init({
+new CardLayout({ maxScale: 1, debounceMs: 16 }).init({
   constraints: [{ columns: 5, element: cardsEl }],
   observeElements: [cardsEl],
 });
 
 let state = initialState();
 const paytableRowEls = new Map();
+const warning = byId('warning');
 
 function initialState() {
   return {
@@ -51,10 +43,12 @@ function initialState() {
     deck: [],
     hand: [null, null, null, null, null],
     hold: [false, false, false, false, false],
+    analysis: null,
+    stats: { hands: 0, paid: 0, best: 0, royals: 0, optimal: 0, missed: 0 },
+    showHint: false,
     roundEnded: true,
     lastWin: 0,
     eval: { name: '', win: 0 },
-    message: 'Click Deal to start.',
   };
 }
 
@@ -93,121 +87,6 @@ function drawCard() {
   return card || null;
 }
 
-function payoutFor(name) {
-  const row = PAY_TABLE.find((r) => r.key === name);
-  return row ? row.payouts[BET - 1] : 0;
-}
-
-function evaluateHand(cards) {
-  if (!cards || cards.some((c) => !c)) return { name: '', win: 0 };
-
-  const suits = cards.map((c) => c.suit);
-  const values = cards.map((c) => c.value);
-
-  const counts = new Map();
-  for (const v of values) counts.set(v, (counts.get(v) || 0) + 1);
-  const countValues = Array.from(counts.values()).sort((a, b) => b - a);
-
-  const isFlush = suits.every((s) => s === suits[0]);
-
-  const uniq = Array.from(new Set(values));
-  let isStraight = false;
-  let straightHigh = 0;
-  if (uniq.length === 5) {
-    const sortedLow = uniq.slice().sort((a, b) => a - b);
-    const isWheel = sortedLow[0] === 1 && sortedLow[1] === 2 && sortedLow[2] === 3 && sortedLow[3] === 4 && sortedLow[4] === 5;
-    if (isWheel) {
-      isStraight = true;
-      straightHigh = 5;
-    } else {
-      const sortedHigh = uniq
-        .slice()
-        .map((v) => (v === 1 ? 14 : v))
-        .sort((a, b) => a - b);
-      const consecutive = sortedHigh.every((v, i) => i === 0 || v === sortedHigh[i - 1] + 1);
-      if (consecutive) {
-        isStraight = true;
-        straightHigh = sortedHigh[4];
-      }
-    }
-  }
-
-  if (isFlush && isStraight && straightHigh === 14 && values.includes(10)) {
-    return { name: 'Royal Flush', win: payoutFor('Royal Flush') };
-  }
-  if (isFlush && isStraight) {
-    return { name: 'Straight Flush', win: payoutFor('Straight Flush') };
-  }
-  if (countValues[0] === 4) {
-    return { name: 'Four of a Kind', win: payoutFor('Four of a Kind') };
-  }
-  if (countValues[0] === 3 && countValues[1] === 2) {
-    return { name: 'Full House', win: payoutFor('Full House') };
-  }
-  if (isFlush) {
-    return { name: 'Flush', win: payoutFor('Flush') };
-  }
-  if (isStraight) {
-    return { name: 'Straight', win: payoutFor('Straight') };
-  }
-  if (countValues[0] === 3) {
-    return { name: 'Three of a Kind', win: payoutFor('Three of a Kind') };
-  }
-  if (countValues[0] === 2 && countValues[1] === 2) {
-    return { name: 'Two Pair', win: payoutFor('Two Pair') };
-  }
-  if (countValues[0] === 2) {
-    const pairValue = Array.from(counts.entries()).find(([, c]) => c === 2)?.[0] ?? 0;
-    if (pairValue === 1 || pairValue >= 11) {
-      return { name: 'Jacks or Better', win: payoutFor('Jacks or Better') };
-    }
-  }
-
-  return { name: '', win: 0 };
-}
-
-function buildPaytable() {
-  if (!paytableEl) return;
-  paytableEl.innerHTML = '';
-  paytableRowEls.clear();
-
-  const thead = document.createElement('thead');
-  const hr = document.createElement('tr');
-  const hName = document.createElement('th');
-  hName.textContent = 'HAND';
-  hr.appendChild(hName);
-  for (let i = 1; i <= 5; i++) {
-    const th = document.createElement('th');
-    th.textContent = String(i);
-    if (i === BET) th.classList.add('active');
-    hr.appendChild(th);
-  }
-  thead.appendChild(hr);
-
-  const tbody = document.createElement('tbody');
-  PAY_TABLE.forEach((row) => {
-    const tr = document.createElement('tr');
-    tr.dataset.key = row.key;
-
-    const tdName = document.createElement('td');
-    tdName.textContent = row.label;
-    tr.appendChild(tdName);
-
-    row.payouts.forEach((p, idx) => {
-      const td = document.createElement('td');
-      td.textContent = String(p);
-      if (idx === BET - 1) td.classList.add('active');
-      tr.appendChild(td);
-    });
-
-    tbody.appendChild(tr);
-    paytableRowEls.set(row.key, tr);
-  });
-
-  paytableEl.appendChild(thead);
-  paytableEl.appendChild(tbody);
-}
-
 function dealNewHand() {
   unlockAudio();
   sfx.play(BANK_VIDEO_POKER, 'bet', { step: BET });
@@ -220,7 +99,7 @@ function dealNewHand() {
   state.roundEnded = false;
   state.lastWin = 0;
   state.eval = evaluateHand(state.hand);
-  state.message = 'Select cards to hold, then click Draw.';
+  startAnalysis();
 }
 
 function drawReplacements() {
@@ -231,11 +110,12 @@ function drawReplacements() {
       state.hand[i] = drawCard();
     }
   }
+  state.showHint = false;
+  state.analysis = null;
   state.roundEnded = true;
   state.eval = evaluateHand(state.hand);
   state.lastWin = state.eval.win;
   state.credits += state.lastWin;
-  state.message = state.lastWin ? `Won ${state.lastWin} (${state.eval.name})` : 'No win. Click Deal to play again.';
   if (state.lastWin > 0) {
     if (state.lastWin >= 25 || BIG_WIN_HANDS.has(state.eval.name)) {
       sfx.play(BANK_VIDEO_POKER, 'payoutBig', { credits: state.lastWin });
@@ -253,139 +133,308 @@ function toggleHold(index) {
   if (!state.hand[index]) return;
   unlockAudio();
   state.hold[index] = !state.hold[index];
+  haptic();
   sfx.play(BANK_VIDEO_POKER, 'holdToggle', { on: state.hold[index] });
 }
 
+// Calculate during the deal. If workers are unavailable or the user acts
+// before a result arrives, the same calculation can run on demand.
+let worker;
+let dealId = 0;
+function startAnalysis() {
+  dealId++;
+  if (worker === undefined) {
+    try {
+      worker = new Worker(new URL('./videopoker_worker.js', import.meta.url), { type: 'module' });
+      worker.onmessage = ({ data }) => {
+        if (data.id === dealId && !state.roundEnded) state.analysis = data.analysis;
+      };
+      worker.onerror = () => {
+        worker.terminate();
+        worker = null;
+      };
+    } catch {
+      worker = null;
+    }
+  }
+  worker?.postMessage({ id: dealId, hand: state.hand, deck: state.deck });
+}
+
+function analysis() {
+  return state.analysis ??= analyzeHolds(state.hand, state.deck);
+}
+
+function holdValue() {
+  const mask = state.hold.reduce((bits, held, i) => held ? bits | (1 << i) : bits, 0);
+  const { best, values } = analysis();
+  return { actual: values[mask], optimal: values[best] };
+}
+
+function hintText() {
+  const { best, values } = analysis();
+  const kept = state.hand.filter((_, i) => best & (1 << i));
+  if (!kept.length) return 'Discard all five for the highest average payout.';
+  if (kept.length === 5) return 'Keep all five for a guaranteed ' + state.eval.win + ' credits.';
+  const ranks = new Set(kept.map(c => c.value));
+  const suited = kept.every(c => c.suit === kept[0].suit);
+  let reason = '';
+  if (ranks.size === 1 && kept.length >= 2) {
+    reason = ['', '', 'a pair', 'three of a kind', 'four of a kind'][kept.length];
+  } else if (ranks.size === 2 && kept.length === 4) {
+    reason = 'two pair';
+  } else if (suited && kept.length >= 2 && kept.every(c => c.value === 1 || c.value >= 10)) {
+    reason = 'a royal flush draw';
+  } else if (suited && kept.length === 4) {
+    reason = 'a flush draw';
+  } else if (kept.length === 4) {
+    reason = 'a straight draw';
+  }
+  const labels = kept.map(card => formatCardLabel(card)).join(' ');
+  return 'Hold ' + labels + (reason ? ' for ' + reason : '') + ' · ' + values[best].toFixed(2) + ' credits on average';
+}
+
+function recordHand(loss) {
+  const stats = state.stats;
+  stats.hands++;
+  stats.paid += state.lastWin;
+  stats.best = Math.max(stats.best, state.lastWin);
+  if (state.eval.name === 'Royal Flush') stats.royals++;
+  if (loss === 0) stats.optimal++;
+  stats.missed += loss;
+}
+
+function showStats() {
+  const { hands, paid, best, royals, optimal, missed } = state.stats;
+  const pct = n => hands ? (n * 100 / hands).toFixed(1) + '%' : '—';
+  const rows = {
+    'Hands played': hands,
+    'Credits wagered': hands * BET,
+    'Credits won': paid,
+    'Session return': pct(paid / BET),
+    'Best hand': PAY_TABLE.find(row => row.payouts[BET - 1] === best)?.key ?? '—',
+    'Royal flushes': royals,
+    'Optimal holds': pct(optimal),
+    'Missed value': missed.toFixed(2) + ' credits',
+  };
+  showRows(rows);
+}
+
+const examples = [
+  '10♠ J♠ Q♠ K♠ A♠', '5♥ 6♥ 7♥ 8♥ 9♥', 'K♠ K♥ K♣ K♦ 7♣',
+  'Q♠ Q♦ Q♥ 8♣ 8♥', 'A♦ J♦ 8♦ 6♦ 3♦', '4♥ 5♣ 6♠ 7♥ 8♦',
+  '9♥ 9♣ 9♦ J♣ 2♠', 'A♥ A♠ 7♣ 7♦ 4♥', 'J♥ J♦ 6♣ 9♥ 3♠',
+];
+
+function showExample(index, target) {
+  const label = document.createElement('span');
+  label.textContent = PAY_TABLE[index].key;
+  target.replaceChildren(label);
+  for (const symbol of examples[index].split(' ')) {
+    const tile = document.createElement('b');
+    tile.textContent = symbol + '\ufe0e';
+    if (/[♦♥]/.test(symbol)) tile.className = 'warm';
+    target.append(tile);
+  }
+}
+
+function buildPaytable() {
+  PAY_TABLE.forEach(({ key, payouts }, i) => {
+    const compact = document.createElement('button');
+    const amount = document.createElement('strong');
+    amount.textContent = payouts[BET - 1].toLocaleString('en-US');
+    compact.append(key, amount);
+    paytableEl.append(compact);
+
+    const row = document.querySelector('#full-table tbody').insertRow();
+    const name = document.createElement('button');
+    name.textContent = key;
+    row.insertCell().append(name);
+    for (const payout of payouts) row.insertCell().textContent = payout;
+    paytableRowEls.set(key, [compact, row]);
+
+    const preview = () => showExample(i, byId('preview'));
+    const example = () => showExample(i, byId('example'));
+    compact.onfocus = compact.onmouseenter = preview;
+    row.onmouseenter = row.onclick = name.onfocus = example;
+    compact.onclick = () => {
+      preview();
+      if (!byId('preview').offsetHeight) {
+        byId('full-table').showModal();
+        example();
+      }
+    };
+  });
+  showExample(0, byId('preview'));
+  showExample(0, byId('example'));
+}
+
 function renderCards() {
-  if (!cardsEl) return;
-  cardsEl.innerHTML = '';
-
-  for (let i = 0; i < 5; i++) {
-    const wrap = document.createElement('div');
+  cardsEl.replaceChildren();
+  state.hand.forEach((card, i) => {
+    const wrap = document.createElement('button');
     wrap.className = 'vp-card-wrap';
-    wrap.dataset.index = String(i);
-    if (!state.roundEnded) wrap.classList.add('holdable');
-    if (state.hold[i]) wrap.classList.add('held');
-
-    const card = state.hand[i] || { faceUp: false };
-    wrap.appendChild(buildCardVisual(card));
-
-    const hold = document.createElement('div');
-    hold.className = 'vp-hold-label';
-    hold.textContent = 'HOLD';
-    wrap.appendChild(hold);
-
-    cardsEl.appendChild(wrap);
-  }
+    wrap.dataset.index = i;
+    const label = document.createElement('span');
+    label.className = 'vp-hold-label hold-label';
+    label.textContent = 'Held';
+    wrap.append(buildCardVisual(card || { faceUp: false }), label);
+    cardsEl.append(wrap);
+  });
+  updateHolds();
 }
 
-function renderPaytableHighlight() {
-  paytableRowEls.forEach((tr) => tr.classList.remove('winner', 'blink'));
-  if (!state.eval.name) return;
-  const tr = paytableRowEls.get(state.eval.name);
-  if (!tr) return;
-  tr.classList.add('winner');
-  if (state.roundEnded && state.eval.win > 0) {
-    tr.classList.add('blink');
-  }
-}
-
-function isInteractiveTarget(target) {
-  if (!(target instanceof HTMLElement)) return false;
-  const tag = target.tagName;
-  return target.isContentEditable || tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || tag === 'BUTTON';
-}
-
-function getHoldIndexFromKey(event) {
-  if (event.key >= '1' && event.key <= '5') {
-    return Number(event.key) - 1;
-  }
-  if (/^Numpad[1-5]$/.test(event.code)) {
-    return Number(event.code.slice(-1)) - 1;
-  }
-  return -1;
+function updateHolds() {
+  [...cardsEl.children].forEach((wrap, i) => {
+    const card = state.hand[i];
+    const suggested = state.showHint && Boolean(state.analysis.best & (1 << i));
+    wrap.disabled = state.roundEnded;
+    wrap.classList.toggle('held', state.hold[i]);
+    wrap.classList.toggle('hinted', suggested);
+    wrap.setAttribute('aria-pressed', String(state.hold[i]));
+    const label = card ? formatCardLabel(card) : 'Card back';
+    wrap.setAttribute('aria-label', label + (suggested ? ', suggested hold' : ''));
+  });
 }
 
 function render() {
-  creditsEl.textContent = String(state.credits);
-  betEl.textContent = String(BET);
-  winEl.textContent = String(state.lastWin);
-  statusEl.textContent = state.message;
-
+  creditsEl.textContent = state.credits;
+  betEl.textContent = BET;
+  winEl.textContent = state.lastWin;
+  hintBtn.disabled = state.roundEnded;
   dealBtn.textContent = state.roundEnded ? 'Deal' : 'Draw';
-
-  const name = state.eval.name ? state.eval.name.toUpperCase() : '';
-  handNameEl.textContent = name;
-
-  if (state.hand.some((c) => c)) {
-    if (state.roundEnded) {
-      handOutcomeEl.textContent = state.eval.win ? `Payout: +${state.eval.win} credits` : 'No payout';
-    } else {
-      handOutcomeEl.textContent = state.eval.name ? `Current: ${state.eval.name} (${state.eval.win} @ bet 5)` : 'Current: no win yet';
-    }
-  } else {
-    handOutcomeEl.textContent = '';
+  handNameEl.textContent = state.eval.name || (!state.hand[0] ? 'Ready to play' :
+    state.roundEnded ? 'No win' : 'Select your holds');
+  handNameEl.classList.toggle('paid', state.lastWin > 0);
+  handNameEl.classList.toggle('jackpot', state.lastWin === 4000);
+  for (const [key, elements] of paytableRowEls) {
+    for (const el of elements) el.classList.toggle('winner', state.eval.name === key);
   }
-
+  showExample(Math.max(0, PAY_TABLE.findIndex(row => row.key === state.eval.name)), byId('preview'));
   renderCards();
-  renderPaytableHighlight();
+  renderStatus();
+}
+
+function renderStatus() {
+  hintBtn.setAttribute('aria-pressed', String(state.showHint));
+  if (state.showHint) statusEl.textContent = hintText();
+  else if (!state.roundEnded) statusEl.textContent = 'Hold the cards you want to keep, then draw.';
+  else if (state.lastWin === 4000) statusEl.textContent = 'Jackpot! You won 4,000 credits!';
+  else if (state.lastWin) statusEl.textContent = 'You won ' + state.lastWin + ' credits!';
+  else statusEl.textContent = state.hand[0] ? 'Deal again to play another hand.' : 'Deal five cards to start.';
+}
+
+function animateDeal(replacementsOnly) {
+  if (!motionEnabled()) return;
+  [...cardsEl.children].forEach((wrap, i) => {
+    if (replacementsOnly && state.hold[i]) return;
+    dealCard(wrap, i * 32);
+  });
+}
+
+function celebrate() {
+  if (!motionEnabled() || !state.lastWin) return;
+  const payout = state.lastWin;
+  countPayout(payout, paid => {
+    creditsEl.textContent = state.credits - payout + paid;
+    winEl.textContent = paid;
+  });
+  const timing = { duration: 550, delay: 250, iterations: payout >= 45 ? 2 : 1 };
+  paytableRowEls.get(state.eval.name)[0].animate(glow, timing);
+  handNameEl.animate(glow, timing);
+  for (const [i, wrap] of [...cardsEl.children].entries()) {
+    const rank = state.hand[i].value;
+    if (payout === 20 || payout === 30 || payout >= 250 ||
+        state.hand.some((c, j) => j !== i && c.value === rank)) {
+      wrap.animate(glow, { ...timing, delay: 250 + i * 45 });
+    }
+  }
+  if (!BIG_WIN_HANDS.has(state.eval.name)) return;
+  const bursts = payout === 4000 ? 7 : payout === 250 ? 3 : 1;
+  burstStars(handNameEl.parentElement, bursts);
+}
+
+let drawing = false;
+async function play(force = false) {
+  if (drawing) return;
+  clearEffects([handNameEl, ...paytableEl.children]);
+  if (state.roundEnded) {
+    dealNewHand();
+    render();
+    animateDeal(false);
+    return;
+  }
+  const { actual, optimal } = holdValue();
+  if (!force && byId('trainer').checked && actual < optimal) {
+    byId('comparison').textContent = 'Your holds average ' + actual.toFixed(4) +
+      ' credits per draw. The best choice averages ' + optimal.toFixed(4) + '.';
+    warning.returnValue = '';
+    warning.showModal();
+    return;
+  }
+  if (motionEnabled()) {
+    drawing = true;
+    const discards = [...cardsEl.children].filter((_, i) => !state.hold[i]);
+    await Promise.allSettled(discards.map(el => el.animate([
+      { opacity: 1 }, { opacity: 0, transform: 'translateY(24px)' },
+    ], { duration: 105, fill: 'forwards' }).finished));
+    drawing = false;
+  }
+  drawReplacements();
+  recordHand(optimal - actual);
+  render();
+  animateDeal(true);
+  celebrate();
+}
+
+function showHint(visible) {
+  if (state.roundEnded || drawing) return;
+  if (visible) analysis();
+  state.showHint = visible;
+  updateHolds();
+  renderStatus();
+}
+
+function choose(index) {
+  if (drawing || state.roundEnded) return;
+  toggleHold(index);
+  updateHolds();
 }
 
 function attachEvents() {
-  bindCardSettings();
-  dealBtn.addEventListener('click', () => {
-    if (state.roundEnded) {
-      dealNewHand();
-    } else {
-      drawReplacements();
-    }
-    render();
-  });
-
-  newGameBtn.addEventListener('click', () => {
+  bindCasino('wingames.videopoker.settings', showStats);
+  warning.onclose = () => {
+    if (warning.returnValue === 'hint') showHint(true);
+    if (warning.returnValue === 'draw') play(true);
+  };
+  dealBtn.onclick = () => play();
+  hintBtn.onclick = () => showHint(!state.showHint);
+  newGameBtn.onclick = () => {
+    if (drawing) return;
+    clearEffects([handNameEl, ...paytableEl.children]);
     state = initialState();
     render();
-  });
-
-  cardsEl.addEventListener('click', (ev) => {
-    const target = ev.target instanceof HTMLElement ? ev.target.closest('.vp-card-wrap') : null;
-    if (!target) return;
-    const idx = Number(target.dataset.index);
-    toggleHold(idx);
-    state.eval = evaluateHand(state.hand);
-    render();
-  });
-
-  document.addEventListener('keydown', (ev) => {
-    if (ev.repeat) return;
-    if (isInteractiveTarget(ev.target)) return;
-
-    const holdIndex = getHoldIndexFromKey(ev);
-    if (holdIndex !== -1) {
-      ev.preventDefault();
-      toggleHold(holdIndex);
-      state.eval = evaluateHand(state.hand);
-      render();
-      return;
-    }
-
-    if (ev.key === ' ' || ev.key === 'Spacebar' || ev.key === 'Enter') {
-      ev.preventDefault();
-      if (state.roundEnded) {
-        dealNewHand();
-      } else {
-        drawReplacements();
-      }
-      render();
-    }
+  };
+  cardsEl.onclick = event => {
+    const wrap = event.target.closest('.vp-card-wrap');
+    if (!wrap) return;
+    choose(Number(wrap.dataset.index));
+    // Return pointer players to the Space/Enter shortcut. Keyboard users
+    // keep focus so they can toggle the same card again.
+    if (event.detail) wrap.blur();
+  };
+  document.addEventListener('keydown', event => {
+    if (ignoreShortcut(event)) return;
+    if (/^[1-5]$/.test(event.key)) choose(Number(event.key) - 1);
+    else if (event.key.toLowerCase() === 'h') showHint(!state.showHint);
+    else if (event.key === ' ' || event.key === 'Enter') {
+      if (event.target.closest('button')) return;
+      play();
+    } else return;
+    event.preventDefault();
   });
 }
 
-function main() {
-  buildPaytable();
-  attachEvents();
-  render();
-}
-
-main();
+buildPaytable();
+attachEvents();
+render();
 document.addEventListener('pointerdown', unlockAudio, { once: true });

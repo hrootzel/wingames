@@ -1,9 +1,10 @@
 import { LAYOUTS } from './mahjong_layouts.js';
+import { createTileImages } from './mahjong_tiles.js';
 
 const Group = {
-  PEOPLE: 'PEOPLE',
-  ANIMALS: 'ANIMALS',
-  FOODS: 'FOODS',
+  DOTS: 'DOTS',
+  BAMBOO: 'BAMBOO',
+  CHARACTERS: 'CHARACTERS',
   WIND: 'WIND',
   DRAGON: 'DRAGON',
   FLOWER: 'FLOWER',
@@ -50,6 +51,7 @@ const PRESET_DEFAULTS = {
 const STORAGE = {
   preset: 'mj.preset',
   layout: 'mj.layout',
+  tileSet: 'mj.tileSet',
   seed: 'mj.seed',
   solvable: 'mj.solvable',
   allowHint: 'mj.allowHint',
@@ -66,11 +68,11 @@ const Face = {
 
 const THEME_KEY = 'mahjong_theme';
 const SOLVABLE_ATTEMPTS = 200;
-const themeColors = {
-  tileBase: '#d7c6b0',
-  dragonRed: '#d9b3b0',
-  dragonGreen: '#b8d2b6',
-  dragonWhite: '#e6dacb',
+const tileBackgrounds = {
+  traditional: '#fff8e4',
+  geometric: '#fffaea',
+  giverny: '#fff9e9',
+  arles: '#fff8e4',
 };
 const PULSE = {
   hint: { color: '#fbbf24', duration: 1400, min: 0.18, max: 0.45, speed: 2.2 },
@@ -102,6 +104,7 @@ const settingsApply = document.getElementById('settings-apply');
 const settingsCancel = document.getElementById('settings-cancel');
 const presetSelect = document.getElementById('preset-select');
 const layoutSelect = document.getElementById('layout-select');
+const tileSetSelect = document.getElementById('tile-set');
 const seedInput = document.getElementById('seed-input');
 const solvableToggle = document.getElementById('solvable-toggle');
 const hintToggle = document.getElementById('hint-toggle');
@@ -127,18 +130,6 @@ function setFace(face) {
   faceBtn.textContent = face;
 }
 
-function refreshThemeColors() {
-  const styles = getComputedStyle(document.body);
-  const base = styles.getPropertyValue('--mj-tile-base').trim();
-  const red = styles.getPropertyValue('--mj-dragon-red').trim();
-  const green = styles.getPropertyValue('--mj-dragon-green').trim();
-  const white = styles.getPropertyValue('--mj-dragon-white').trim();
-  if (base) themeColors.tileBase = base;
-  if (red) themeColors.dragonRed = red;
-  if (green) themeColors.dragonGreen = green;
-  if (white) themeColors.dragonWhite = white;
-}
-
 function updateThemeButtonLabel() {
   if (!themeBtn) return;
   const current = document.body.dataset.theme === 'light' ? 'light' : 'dark';
@@ -149,10 +140,6 @@ function setTheme(theme, persist = true) {
   const next = theme === 'light' ? 'light' : 'dark';
   document.body.dataset.theme = next;
   updateThemeButtonLabel();
-  refreshThemeColors();
-  if (game) {
-    render();
-  }
   if (persist) {
     try {
       localStorage.setItem(THEME_KEY, next);
@@ -219,48 +206,20 @@ function matchKey(type) {
   return `${type.group}:${type.rank}`;
 }
 
-function makeType(group, rank, emoji, opts = {}) {
-  return {
-    group,
-    rank,
-    emoji,
-    tint: opts.tint || null,
-    tintKey: opts.tintKey || null,
-    badge: opts.badge || null,
-    textColor: opts.textColor || null,
-    isText: Boolean(opts.isText),
-  };
-}
-
-function buildTileTypes() {
-  const sports = ['⚽', '🏀', '🏈', '⚾', '🎾', '🏐', '🏉', '🥎', '🎱'];
-  const animals = ['🐶', '🐱', '🐭', '🐹', '🐰', '🦊', '🐻', '🐼', '🐨'];
-  const foods = ['🍎', '🍐', '🍊', '🍋', '🍌', '🍉', '🍇', '🍓', '🍒'];
-
-  const types = [];
-  sports.forEach((emoji, idx) => types.push(makeType(Group.PEOPLE, idx + 1, emoji)));
-  animals.forEach((emoji, idx) => types.push(makeType(Group.ANIMALS, idx + 1, emoji)));
-  foods.forEach((emoji, idx) => types.push(makeType(Group.FOODS, idx + 1, emoji)));
-
-  ['E', 'S', 'W', 'N'].forEach((wind) => {
-    types.push(makeType(Group.WIND, wind, wind, { isText: true, textColor: '#1f2937' }));
-  });
-
-  types.push(makeType(Group.DRAGON, 'R', '🐉', { tintKey: 'dragonRed' }));
-  types.push(makeType(Group.DRAGON, 'G', '🌿', { tintKey: 'dragonGreen' }));
-  types.push(makeType(Group.DRAGON, 'W', '🤍', { tintKey: 'dragonWhite' }));
-
-  ['🌸', '🌼', '🌺', '🪷'].forEach((emoji, idx) => {
-    types.push(makeType(Group.FLOWER, idx + 1, emoji));
-  });
-  ['🌱', '☀️', '🍂', '❄️'].forEach((emoji, idx) => {
-    types.push(makeType(Group.SEASON, idx + 1, emoji));
-  });
-
-  return types;
-}
-
-const BASE_TYPES = buildTileTypes();
+const numberedRanks = [1, 2, 3, 4, 5, 6, 7, 8, 9];
+const BASE_TYPES = [
+  [Group.DOTS, numberedRanks],
+  [Group.BAMBOO, numberedRanks],
+  [Group.CHARACTERS, numberedRanks],
+  [Group.WIND, ['E', 'S', 'W', 'N']],
+  [Group.DRAGON, ['R', 'G', 'W']],
+  [Group.FLOWER, [1, 2, 3, 4]],
+  [Group.SEASON, [1, 2, 3, 4]],
+].flatMap(([group, ranks]) => ranks.map(rank => ({
+  group,
+  rank,
+  images: createTileImages(group, rank),
+})));
 
 function buildFullPool() {
   const pool = [];
@@ -647,9 +606,6 @@ function drawTile(tile, highlight) {
   const x = tile.px;
   const y = tile.py;
   const radius = Math.max(4, Math.floor(tileW * 0.12));
-  const base = tile.type.tintKey
-    ? themeColors[tile.type.tintKey] || themeColors.tileBase
-    : (tile.type.tint || themeColors.tileBase);
   const outline = highlight ? highlight.outline : null;
   const outlineWidth = highlight && highlight.outlineWidth ? highlight.outlineWidth : 3;
   const pulse = highlight ? highlight.pulse : null;
@@ -659,7 +615,8 @@ function drawTile(tile, highlight) {
   roundRect(ctx, x + 3, y + 3, tileW, tileH, radius);
   ctx.fill();
 
-  ctx.fillStyle = base;
+  const image = tile.type.images[settings.tileSet];
+  ctx.fillStyle = tileBackgrounds[settings.tileSet];
   roundRect(ctx, x, y, tileW, tileH, radius);
   ctx.fill();
 
@@ -691,19 +648,8 @@ function drawTile(tile, highlight) {
     ctx.stroke();
   }
 
-  const emojiSize = Math.floor(tileH * 0.48);
-  const textSize = Math.floor(tileH * 0.42);
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-
-  if (tile.type.isText) {
-    ctx.font = `700 ${textSize}px "Trebuchet MS", sans-serif`;
-    ctx.fillStyle = tile.type.textColor || '#1f2937';
-    ctx.fillText(tile.type.emoji, x + tileW / 2, y + tileH / 2);
-  } else {
-    ctx.font = `${emojiSize}px "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", system-ui`;
-    ctx.fillStyle = '#111827';
-    ctx.fillText(tile.type.emoji, x + tileW / 2, y + tileH / 2);
+  if (image.complete && image.naturalWidth) {
+    ctx.drawImage(image, x, y, tileW, tileH);
   }
 
   ctx.restore();
@@ -999,10 +945,12 @@ function loadSettings() {
   const preset = localStorage.getItem(STORAGE.preset) || Preset.BEGINNER;
   const presetDefaults = PRESET_DEFAULTS[preset] || PRESET_DEFAULTS[Preset.BEGINNER];
   const layout = localStorage.getItem(STORAGE.layout) || presetDefaults.layout;
+  const tileSet = localStorage.getItem(STORAGE.tileSet);
   return {
     preset,
     layout: layout in LAYOUTS ? layout : presetDefaults.layout,
     seed: localStorage.getItem(STORAGE.seed) || '',
+    tileSet: Object.hasOwn(tileBackgrounds, tileSet) ? tileSet : 'traditional',
     solvable: localStorage.getItem(STORAGE.solvable) !== 'false',
     allowHint: localStorage.getItem(STORAGE.allowHint) !== 'false',
     allowUndo: localStorage.getItem(STORAGE.allowUndo) !== 'false',
@@ -1015,6 +963,7 @@ function loadSettings() {
 function saveSettings() {
   localStorage.setItem(STORAGE.preset, settings.preset);
   localStorage.setItem(STORAGE.layout, settings.layout);
+  localStorage.setItem(STORAGE.tileSet, settings.tileSet);
   localStorage.setItem(STORAGE.seed, settings.seed);
   localStorage.setItem(STORAGE.solvable, String(settings.solvable));
   localStorage.setItem(STORAGE.allowHint, String(settings.allowHint));
@@ -1024,39 +973,25 @@ function saveSettings() {
   localStorage.setItem(STORAGE.highlightFree, String(settings.highlightFree));
 }
 
-function syncSettingsUI() {
-  presetSelect.value = settings.preset;
-  layoutSelect.value = settings.layout;
+function syncSettingsUI(values = settings) {
+  presetSelect.value = values.preset;
+  layoutSelect.value = values.layout;
+  tileSetSelect.value = values.tileSet;
   seedInput.value = settings.seed;
-  solvableToggle.checked = settings.solvable;
-  hintToggle.checked = settings.allowHint;
-  undoToggle.checked = settings.allowUndo;
-  undoLimitInput.value = String(settings.undoLimit);
-  undoLimitInput.disabled = !settings.allowUndo;
-  shuffleToggle.checked = settings.allowShuffle;
-  highlightToggle.checked = settings.highlightFree;
+  solvableToggle.checked = values.solvable;
+  hintToggle.checked = values.allowHint;
+  undoToggle.checked = values.allowUndo;
+  undoLimitInput.value = String(values.undoLimit);
+  undoLimitInput.disabled = !values.allowUndo;
+  shuffleToggle.checked = values.allowShuffle;
+  highlightToggle.checked = values.highlightFree;
   updateThemeButtonLabel();
   settingsError.textContent = '';
 }
 
-function applyPreset(preset) {
-  const defaults = PRESET_DEFAULTS[preset];
-  if (!defaults) return;
-  settings.layout = defaults.layout;
-  settings.solvable = defaults.solvable;
-  settings.allowHint = defaults.allowHint;
-  settings.allowUndo = defaults.allowUndo;
-  settings.undoLimit = defaults.undoLimit;
-  settings.allowShuffle = defaults.allowShuffle;
-  settings.highlightFree = defaults.highlightFree;
-}
-
 function applySettingsFromUI() {
-  const preset = presetSelect.value;
-  if (preset !== Preset.CUSTOM) {
-    applyPreset(preset);
-  }
-  settings.preset = preset;
+  settings.preset = presetSelect.value;
+  settings.tileSet = tileSetSelect.value;
   settings.layout = layoutSelect.value;
   settings.seed = seedInput.value.trim();
   settings.solvable = solvableToggle.checked;
@@ -1106,9 +1041,14 @@ function attachEvents() {
     if (ev.target === settingsModal) closeSettings();
   });
   settingsApply.addEventListener('click', () => {
+    const previous = { ...settings };
     applySettingsFromUI();
     closeSettings();
-    buildGame();
+    if (Object.keys(previous).some(key => key !== 'tileSet' && previous[key] !== settings[key])) {
+      buildGame();
+    } else {
+      render();
+    }
   });
 
   if (themeBtn) {
@@ -1120,11 +1060,9 @@ function attachEvents() {
 
   presetSelect.addEventListener('change', () => {
     const preset = presetSelect.value;
-    if (preset !== Preset.CUSTOM) {
-      applyPreset(preset);
+    if (PRESET_DEFAULTS[preset]) {
+      syncSettingsUI({ ...PRESET_DEFAULTS[preset], preset, tileSet: tileSetSelect.value });
     }
-    settings.preset = preset;
-    syncSettingsUI();
   });
 
   undoToggle.addEventListener('change', () => {
@@ -1147,3 +1085,5 @@ function attachEvents() {
 initTheme();
 attachEvents();
 buildGame();
+const images = BASE_TYPES.flatMap(type => Object.values(type.images));
+Promise.allSettled(images.map(image => image.decode())).then(() => render());
