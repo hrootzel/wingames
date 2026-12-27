@@ -1,4 +1,7 @@
-﻿/**
+import { createSession } from './card_session.js';
+import { tableauHint, stockHint } from './card_hints.js';
+import { motionEnabled } from './card_effects.js';
+/**
  * Shared play and rendering for Klondike, Yukon and Russian Solitaire.
  */
 
@@ -37,7 +40,6 @@ function getStackSpacing(stackLength) {
 let options;
 let state;
 let selection = null;
-let undoSnapshot = null;
 let timerId = null;
 let vegasBank = -52;
 let lastMode = 'standard';
@@ -52,7 +54,6 @@ const scoreEl = document.getElementById('score');
 const homeCountEl = document.getElementById('home-count');
 const timeEl = document.getElementById('time');
 const statusEl = document.getElementById('status');
-const undoBtn = document.getElementById('undo');
 const newBtn = document.getElementById('new-game');
 const autoBtn = document.getElementById('auto-move');
 const drawSelect = document.getElementById('draw-mode');
@@ -97,35 +98,6 @@ function initialScore() {
   return 0;
 }
 
-function cloneCard(card) {
-  return { ...card };
-}
-
-function cloneState(current) {
-  return {
-    stock: current.stock.map(cloneCard),
-    waste: current.waste.map(cloneCard),
-    foundations: current.foundations.map((stack) => stack.map(cloneCard)),
-    tableau: current.tableau.map((stack) => stack.map(cloneCard)),
-    score: current.score,
-    wasteRedeals: current.wasteRedeals,
-    started: current.started,
-    timeSeconds: current.timeSeconds,
-    lastMoveSource: current.lastMoveSource,
-    won: !!current.won,
-  };
-}
-
-function setUndoSnapshot() {
-  undoSnapshot = { state: cloneState(state) };
-  undoBtn.disabled = false;
-}
-
-function clearUndo() {
-  undoSnapshot = null;
-  undoBtn.disabled = true;
-}
-
 function stopTimer() {
   if (timerId !== null) {
     clearInterval(timerId);
@@ -159,6 +131,7 @@ function updateVegasBank() {
 }
 
 function newGame() {
+  session.abandon();
   stopWinCelebration();
   cleanupDanglingPreviews();
   dragState = null;
@@ -199,7 +172,7 @@ function newGame() {
   };
   lastMode = options.scoreMode;
   selection = null;
-  clearUndo();
+  session.start();
   stopTimer();
   clickTracker = { cardKey: null, time: 0 };
   render();
@@ -251,7 +224,7 @@ function handleStockClick() {
     handleRedeal();
     return;
   }
-  setUndoSnapshot();
+  session.before();
   drawFromStock();
   state.started = true;
   startTimer();
@@ -279,7 +252,7 @@ function handleRedeal() {
     return;
   }
 
-  setUndoSnapshot();
+  session.before();
   selection = null;
   const cards = [...state.waste].reverse();
   cards.forEach((card) => (card.faceUp = false));
@@ -389,7 +362,7 @@ function moveSelectionToTableau(targetIndex, fromDrag = false) {
     return false;
   }
 
-  setUndoSnapshot();
+  session.before();
   const origin = selection;
   const moved = takeSelectedCards();
   targetStack.push(...moved);
@@ -429,7 +402,7 @@ function moveSelectionToFoundation(targetIndex, fromDrag = false) {
     }
   }
 
-  setUndoSnapshot();
+  session.before();
   const origin = selection;
   const card = takeSelectedCards()[0];
   stack.push(card);
@@ -480,35 +453,18 @@ function autoMoveOnce() {
 function autoMoveAll() {
   if (state.won) return;
   unlockAudio();
-  const before = cloneState(state);
+  session.before();
   let moved = false;
   while (autoMoveOnce()) moved = true;
-  if (!moved) return;
+  if (!moved) return session.cancel();
   selection = null;
-  undoSnapshot = { state: before };
+
   state.started = true;
   startTimer();
   render();
   checkForWin();
 }
 
-function undo() {
-  if (!undoSnapshot) return;
-  unlockAudio();
-  sfx.play(BANK_KLONDIKE, 'undo');
-  stopWinCelebration();
-  state = cloneState(undoSnapshot.state);
-  updateVegasBank();
-  selection = null;
-  undoSnapshot = null;
-  undoBtn.disabled = true;
-  if (!state.started) {
-    stopTimer();
-  } else {
-    startTimer();
-  }
-  render();
-}
 
 function resetSelection() {
   selection = null;
@@ -518,13 +474,13 @@ function checkForWin() {
   const complete = state.foundations.every((stack) => stack.length === 13);
   if (complete && !state.won) {
     state.won = true;
-    clearUndo();
+    session.finish();
     state.started = false;
     stopTimer();
     selection = null;
     sfx.play(BANK_KLONDIKE, 'win');
     render();
-    startWinCelebration();
+    if (motionEnabled()) startWinCelebration();
   }
 }
 
@@ -705,7 +661,6 @@ function updateStatus() {
     status = groupHint();
   }
   statusEl.textContent = state.won ? 'You win! Click New Game to play again.' : status;
-  undoBtn.disabled = undoSnapshot === null;
 }
 
 function readOptions() {
@@ -724,6 +679,10 @@ function renderStock() {
     pile.classList.add('empty');
   }
   stockEl.appendChild(pile);
+  const count = document.createElement('span');
+  count.className = 'stock-count';
+  count.textContent = state.stock.length || '↻';
+  stockEl.append(count);
 }
 
 function buildCardElement(card, pileType, cardIndex, pileIndex, { reuse = true } = {}) {
@@ -999,6 +958,10 @@ function renderTableau() {
       col.appendChild(el);
     });
 
+    if (!hasStock && selection && selection.pileIndex !== colIdx && selection.source === 'tableau') {
+      const lead = peekSelectedCards()[0];
+      if (lead && canMoveToTableau(lead, stack)) (col.lastElementChild || col).classList.add('legal-drop');
+    }
     tableauEl.appendChild(col);
   });
 }
@@ -1011,7 +974,10 @@ function render() {
   renderFoundations();
   renderTableau();
   updateStatus();
+  autoBtn.textContent = hasStock && !state.won && !state.stock.length && !state.waste.length &&
+    state.tableau.every(stack => stack.every(card => card.faceUp)) ? 'Finish' : 'Auto Move';
   cleanupDanglingPreviews();
+  session.rendered();
 }
 
 function attachEvents() {
@@ -1082,10 +1048,7 @@ function attachEvents() {
     handleCardClick(sel, card);
   });
 
-  undoBtn.addEventListener('click', () => undo());
-  newBtn.addEventListener('click', () => {
-    newGame();
-  });
+  newBtn.addEventListener('click', () => session.requestNew(newGame));
   autoBtn.addEventListener('click', autoMoveAll);
 
   if (!hasStock) {
@@ -1113,6 +1076,39 @@ function attachEvents() {
   });
 }
 
+const session = createSession({
+  game: variant,
+  mode: () => hasStock ? 'Klondike · Draw ' + options.drawCount + ' · ' + options.scoreMode :
+    sameSuit ? 'Russian Solitaire' : 'Yukon',
+  current: () => state,
+  restore(saved) {
+    stopTimer();
+    stopWinCelebration();
+    clearDragPreview();
+    dragState = selection = null;
+    clickTracker = { cardKey: null, time: 0 };
+    state = saved;
+    lastMode = options.scoreMode;
+    updateVegasBank();
+    if (state.started && !state.won) startTimer();
+    render();
+  },
+  suggest: () => tableauHint(state, {
+    foundation(card) {
+      const index = getFoundationIndex(card.suit);
+      return index >= 0 && canMoveToFoundation(card, state.foundations[index]) ? index : -1;
+    },
+    canPlace: canMoveToTableau,
+    movable: () => true,
+    draw() {
+      if (state.stock.length) return stockHint();
+      if (state.waste.length && (options.scoreMode !== 'vegas' || state.wasteRedeals < getRedealThreshold())) {
+        return stockHint('Recycle the waste to draw again.');
+      }
+    },
+  }),
+});
+
 attachEvents();
-newGame();
+if (!session.resume()) newGame();
 document.addEventListener('pointerdown', unlockAudio, { once: true });

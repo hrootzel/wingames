@@ -1,3 +1,5 @@
+import { createSession } from './card_session.js';
+import { sequenceHint } from './card_hints.js';
 import { bindCardSettings, readSetting, writeSetting } from './card_settings.js';
 import { createGameCardRenderer, SUITS } from './card_renderer.js';
 import { CardLayout } from './card_layout.js';
@@ -32,7 +34,6 @@ const totalRowEl = document.getElementById('total-row');
 const totalEl = document.getElementById('total');
 const newBtn = document.getElementById('new-game');
 const flipBtn = document.getElementById('flip-stock');
-const undoBtn = document.getElementById('undo');
 
 const optWrap = document.getElementById('opt-wrap-ak');
 const optKingRule = document.getElementById('opt-king-rule');
@@ -54,7 +55,6 @@ const cardLayout = new CardLayout();
 
 let options = loadOptions();
 let state = null;
-let undoSnapshot = null;
 let timerId = null;
 
 function loadOptions() {
@@ -169,6 +169,7 @@ function buildHoleState(base) {
     stock,
     waste,
     moves: 0,
+    streak: 0,
     timeSeconds: 0,
     score: 0,
     started: false,
@@ -178,6 +179,7 @@ function buildHoleState(base) {
 }
 
 function newGame() {
+  session.abandon();
   closeModal(resultModal);
   stopTimer();
   const base = {
@@ -186,7 +188,7 @@ function newGame() {
     totalScore: 0,
   };
   state = buildHoleState(base);
-  undoSnapshot = null;
+  session.start();
   updateStatus('Ready');
   render();
 }
@@ -198,6 +200,7 @@ function advanceHole() {
     newGame();
     return;
   }
+  session.abandon();
   stopTimer();
   const base = {
     holeIndex: state.holeIndex + 1,
@@ -205,35 +208,8 @@ function advanceHole() {
     totalScore: state.totalScore,
   };
   state = buildHoleState(base);
-  undoSnapshot = null;
+  session.start();
   updateStatus('Ready');
-  render();
-}
-
-function cloneState(value) {
-  return JSON.parse(JSON.stringify(value));
-}
-
-function setUndoSnapshot() {
-  undoSnapshot = cloneState(state);
-  updateUndoButton();
-}
-
-function updateUndoButton() {
-  const disabled = !undoSnapshot || !state || state.holeOver;
-  undoBtn.disabled = disabled;
-}
-
-function undo() {
-  if (!undoSnapshot || !state || state.holeOver) return;
-  state = cloneState(undoSnapshot);
-  undoSnapshot = null;
-  if (!state.started || state.holeOver) {
-    stopTimer();
-  } else {
-    startTimer();
-  }
-  updateStatus('Undid the last move.');
   render();
 }
 
@@ -314,7 +290,7 @@ function updateHud() {
     holeEl.textContent = `${state.holeIndex} / ${options.holes}`;
     totalEl.textContent = String(state.totalScore);
   }
-  updateUndoButton();
+
 }
 
 function registerAction() {
@@ -331,6 +307,7 @@ function moveTableauToWaste(colIdx) {
   const card = stack[stack.length - 1];
   if (!isLegalTableauToWaste(card, getWasteTop())) return false;
   stack.pop();
+  state.streak++;
   state.waste.push(card);
   if (options.scoringMode === 'ARCADE') {
     state.score += 10;
@@ -342,6 +319,7 @@ function moveTableauToWaste(colIdx) {
 function flipStock() {
   const card = state.stock.pop();
   if (!card) return false;
+  state.streak = 0;
   state.waste.push(card);
   if (options.scoringMode === 'ARCADE') {
     state.score -= 5;
@@ -378,7 +356,6 @@ function sumScores(scores) {
 function finishHole(won) {
   state.holeOver = true;
   state.won = won;
-  undoSnapshot = null;
   stopTimer();
   if (won && options.scoringMode === 'ARCADE') {
     state.score += 100;
@@ -388,6 +365,7 @@ function finishHole(won) {
   state.totalScore = sumScores(state.holeScores);
   updateStatus(won ? 'Hole cleared!' : 'No moves left.');
   render();
+  session.finish();
   showResultModal(won, holeScore);
 }
 
@@ -493,10 +471,23 @@ function renderTableau() {
 function render() {
   if (!state) return;
   updateHoleVisibility();
+  document.getElementById('run').textContent = state.streak;
+  const strip = document.getElementById('hole-strip');
+  strip.hidden = options.holes === 1;
+  strip.replaceChildren(...state.holeScores.map((score, i) => {
+    const tile = document.createElement('span');
+    tile.textContent = (i + 1) + ' · ' + (score ?? '–');
+    if (i + 1 === state.holeIndex) tile.setAttribute('aria-current', 'step');
+    return tile;
+  }));
+  document.getElementById('hole-result').hidden = !state.holeOver;
+  flipBtn.hidden = state.holeOver;
+  flipBtn.disabled = !state.stock.length || state.holeOver;
   renderStock();
   renderWaste();
   renderTableau();
   updateHud();
+  session.rendered();
 }
 
 function openModal(modalEl) {
@@ -515,7 +506,7 @@ function handleStockClick() {
     updateStatus('No cards left in stock.');
     return;
   }
-  setUndoSnapshot();
+  session.before();
   flipStock();
   settleAfterAction('Flipped stock.');
 }
@@ -536,7 +527,7 @@ function handleTableauClick(ev) {
     updateStatus('Not a legal move.');
     return;
   }
-  setUndoSnapshot();
+  session.before();
   moveTableauToWaste(colIdx);
   settleAfterAction('Moved to waste.');
 }
@@ -560,9 +551,9 @@ function attachEvents() {
   stockEl.addEventListener('click', handleStockClick);
   flipBtn.addEventListener('click', handleStockClick);
   tableauEl.addEventListener('click', handleTableauClick);
-  newBtn.addEventListener('click', newGame);
-  undoBtn.addEventListener('click', undo);
+  newBtn.addEventListener('click', () => session.requestNew(() => newGame()));
 
+  document.getElementById('hole-result').onclick = () => showResultModal(state.won, state.holeScores[state.holeIndex - 1]);
   resultNextBtn.addEventListener('click', advanceHole);
   resultRestartBtn.addEventListener('click', newGame);
 
@@ -601,7 +592,23 @@ function attachEvents() {
   });
 }
 
+const session = createSession({
+  game: 'golf',
+  mode: () => ['Golf', options.scoringMode, options.holes + 'H', options.kingRule,
+    options.wrapAK ? 'wrap' : 'no wrap', options.startWasteEmpty ? 'empty' : 'dealt'].join(' · '),
+  current: () => state,
+  suggest: () => sequenceHint(state.tableau, getWasteTop(), isLegalTableauToWaste),
+  restore(saved, message) {
+    stopTimer();
+    closeModal(resultModal);
+    state = saved;
+    if (state.started && !state.holeOver) startTimer();
+    render();
+    updateStatus(state.holeOver ? 'Hole finished. Open Results to continue.' : message);
+  },
+});
+
 syncOptionsForm();
 updateHoleVisibility();
 attachEvents();
-newGame();
+if (!session.resume()) newGame();

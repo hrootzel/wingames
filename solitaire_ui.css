@@ -1,4 +1,4 @@
-﻿/* Shared by solitaire variants only. The board and card metrics stay game-specific. */
+/* Shared by solitaire variants only. The board and card metrics stay game-specific. */
 body {
   min-height: 100svh;
   background: radial-gradient(ellipse at 55% 30%, #13694c, #074237 60%, #032622);
@@ -49,12 +49,6 @@ body {
     font-size: 13px;
   }
   .compact-header .subtitle { font-size: 12px; }
-  .bottom-controls { gap: 6px; }
-  .bottom-controls button { flex: 1; min-width: max-content; }
-  .freecell-controls { display: grid; grid-template-columns: repeat(6, 1fr); }
-  .freecell-controls button { grid-column: span 2; min-width: 0; padding-inline: 4px; }
-  .freecell-controls #new-game { margin-right: 0; }
-  .freecell-controls :is(#select-game, #stats) { grid-column: span 3; grid-row: 2; }
 }
 @media (max-height: 540px) {
   .card-game .compact-header h1 { font-size: 18px; }
@@ -63,3 +57,118 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .bottom-controls button, .table-tools button { transition: none; }
 }
+
+/* Reserve space for short hints and keep the actions reachable on long deals. */
+@media (min-height: 541px) {
+  .card-game .status-row { min-height: 2.5em; line-height: 1.25; }
+}
+#hint-text { color: #f0dcff; }
+.board { position: relative; }
+.bottom-controls {
+  position: sticky;
+  bottom: 0;
+  z-index: 30;
+  background: #052d26f5;
+  padding: 6px;
+  border-radius: 12px;
+  margin-top: 6px;
+  box-shadow: 0 6px 16px #001d1844;
+}
+.bottom-controls #hint { color: white; background: linear-gradient(#9557dd, #6634ac); }
+#hint[aria-pressed=true] { outline: 2px dashed #f1d9ff; outline-offset: 1px; }
+.bottom-controls :is(#undo, #redo, #restart-deal) {
+  font: 24px/1 "Segoe UI Symbol", sans-serif;
+  min-width: 44px;
+  padding: 0;
+}
+.bottom-controls #redo:enabled { background: #a3e8d1; color: #082f27; }
+.bottom-controls :is(#restart-deal, #stats, #select-game):enabled {
+  background: #1f564d;
+  color: white;
+}
+.bottom-controls #new-game { margin-right: 0; }
+.bottom-controls #restart-deal { margin-right: auto; }
+.table-tools #records { font: bold 22px/1 "Segoe UI Symbol", sans-serif; padding: 0; }
+#records-modal dl { display: grid; grid-template-columns: auto 1fr; gap: 8px; }
+#records-modal dd { text-align: right; margin: 0; font-weight: bold; }
+#records-modal p { font-size: 14px; }
+#how-to-play, #records-modal, #confirm-deal { position: fixed; }
+.board .hint-source, .board .hint-target {
+  outline: 3px dashed #d9a6ff !important;
+  outline-offset: -3px;
+  filter: drop-shadow(0 0 3px #461580);
+}
+.board .hint-target { outline-color: #71ffcb !important; }
+.board .hint-source.selected {
+  outline-offset: -6px;
+  box-shadow: inset 0 0 0 3px #ffbf36;
+}
+.board .card.selected { filter: drop-shadow(0 0 3px #ffca4d); }
+.rank-lens {
+  position: fixed;
+  z-index: 10001;
+  pointer-events: none;
+  background: #fff9ea;
+  color: #102523;
+  padding: 12px 7px;
+  border: 2px solid #ffdb87;
+  border-radius: 9px;
+  box-shadow: 0 6px 18px #0006;
+  font: bold 30px/1 Georgia, serif;
+}
+.spark {
+  position: absolute;
+  width: 6px;
+  height: 10px;
+  pointer-events: none;
+  background: #ffdc79;
+  z-index: 40;
+}
+#run-progress { vertical-align: middle; width: 90px; accent-color: #ffce6b; }
+#hole-strip:not([hidden]) {
+  display: grid;
+  grid-template-columns: repeat(9, 1fr);
+  gap: 2px;
+  text-align: center;
+  margin-top: 8px;
+  font-size: 12px;
+}
+#hole-strip span { background: #061d194d; padding: 5px 0; border-radius: 4px; }
+#hole-strip [aria-current] { background: #ffdc79; color: #122d27; }
+
+@media (max-width: 850px) {
+  .bottom-controls {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 44px minmax(0, 1.1fr) minmax(44px, .8fr) 44px 44px;
+    gap: 4px;
+    padding: 4px 0;
+  }
+  .card-game .bottom-controls button { padding: 3px; min-width: 0; }
+  .bottom-controls #restart-deal { margin: 0; }
+  .freecell-controls :is(#select-game, #stats) { grid-column: span 3; grid-row: 2; }
+  .freecell-controls #select-game { grid-column-start: 1; grid-column-end: 4; }
+  .freecell-controls #stats { grid-column-start: 4; grid-column-end: 7; }
+  .table-tools { gap: 2px; }
+  .table-tools button { width: 40px; }
+  .card-game .compact-header .quick-stats { font-size: 12px; gap: 3px 10px; }
+}
+@media (max-width: 400px) {
+  .card-game .compact-header h1 { font-size: 18px; }
+  .card-game .bottom-controls button:not(#undo,#redo,#restart-deal) { font-size: 12px; }
+  #hole-strip:not([hidden]) { font-size: 10px; }
+}
+@media (max-height: 540px) {
+  .card-game .bottom-controls { padding-block: 0; }
+  .card-game .compact-header .quick-stats { font-size: 12px; }
+}
+
+.board .legal-drop:not(.hint-target) {
+  outline: 3px solid #73ebb9;
+  outline-offset: -3px;
+}
+.collected-run {
+  position: fixed;
+  z-index: 100;
+  pointer-events: none;
+}
+

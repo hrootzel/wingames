@@ -1,3 +1,6 @@
+import { createSession } from './card_session.js';
+import { tableauHint, stockHint } from './card_hints.js';
+import { motionEnabled } from './card_effects.js';
 import { bindCardSettings, readSetting, writeSetting } from './card_settings.js';
 import { createGameCardRenderer, SUITS, cardColor } from './card_renderer.js';
 import { CardLayout, calcStackSpacing, createDragPreviewCache, hideDragPreview } from './card_layout.js';
@@ -24,7 +27,6 @@ const newBtn = document.getElementById('new-game');
 const autoMoveBtn = document.getElementById('auto-move');
 const selectGameBtn = document.getElementById('select-game');
 const statsBtn = document.getElementById('stats');
-const undoBtn = document.getElementById('undo');
 const optionsBtn = document.getElementById('options');
 
 const selectGameModal = document.getElementById('select-game-modal');
@@ -74,7 +76,6 @@ let selection = null;
 let dragState = null;
 const dragPreviewCache = createDragPreviewCache();
 let dropIndicator = null;
-let undoStack = [];
 let timerId = null;
 let clickTracker = { cardKey: null, time: 0 };
 let ignoreClicksUntil = 0;
@@ -287,16 +288,14 @@ function resetState({ dealNumber, tableau }) {
   };
   selection = null;
   dragState = null;
-  undoStack = [];
   stopTimer();
+  session.start();
   updateStatus('Ready');
   render();
 }
 
 function newGame({ dealNumber, randomize } = {}) {
-  if (state && state.started && !state.won) {
-    recordGameEnd(false);
-  }
+  session.abandon();
   if (options.dealMode === 'microsoft') {
     let nextNumber = dealNumber ?? currentDealNumber ?? 1;
     if (randomize) {
@@ -320,7 +319,6 @@ function updateHud() {
   dealEl.textContent = state.dealNumber ? String(state.dealNumber) : 'Random';
   movesEl.textContent = String(state.moves);
   timeEl.textContent = formatTime(state.timeSeconds);
-  undoBtn.disabled = undoStack.length === 0;
 }
 
 function stopTimer() {
@@ -426,15 +424,10 @@ function isTopCardInTableau(sel) {
   return sel.cardIndex === stack.length - 1;
 }
 
-function setUndoSnapshot(source, dest, cards) {
-  undoStack.push({ source, dest, cards: cards.slice() });
-  undoBtn.disabled = undoStack.length === 0;
-}
-
 function applyMove(source, dest, cards) {
   const destStack = getStack(dest);
   destStack.push(...cards);
-  setUndoSnapshot(source, dest, cards);
+
   state.moves += 1;
   if (!state.started) {
     state.started = true;
@@ -478,6 +471,7 @@ function moveSelectionToTableau(destIndex, fromDrag = false) {
   }
 
   const sourceStack = getStack(selection.source);
+  session.before();
   const removed = selection.source.type === 'tableau' ? sourceStack.splice(selection.cardIndex) : [sourceStack.pop()];
   applyMove(selection.source, { type: 'tableau', index: destIndex }, removed);
   return true;
@@ -496,6 +490,7 @@ function moveSelectionToFreecell(destIndex, fromDrag = false) {
   if (selection.source.type === 'tableau' && !isTopCardInTableau(selection)) return false;
 
   const sourceStack = getStack(selection.source);
+  session.before();
   const removed = selection.source.type === 'tableau' ? sourceStack.splice(selection.cardIndex) : [sourceStack.pop()];
   applyMove(selection.source, { type: 'freecell', index: destIndex }, removed);
   return true;
@@ -514,6 +509,7 @@ function moveSelectionToFoundation(destIndex, fromDrag = false) {
   }
 
   const sourceStack = getStack(selection.source);
+  session.before();
   const removed = selection.source.type === 'tableau' ? sourceStack.splice(selection.cardIndex) : [sourceStack.pop()];
   applyMove(selection.source, { type: 'foundation', index: destIndex }, removed);
   return true;
@@ -538,6 +534,7 @@ function autoMoveOnce() {
     const destIndex = SUITS.indexOf(card.suit);
     if (destIndex < 0) continue;
     if (!canPlaceOnFoundation(card, state.foundations[destIndex], destIndex)) continue;
+    session.before();
     const removed = [stack.pop()];
     applyMove({ type: 'tableau', index: i }, { type: 'foundation', index: destIndex }, removed);
     return true;
@@ -564,18 +561,6 @@ function autoMoveAll() {
   }
 }
 
-function undo() {
-  if (state.won) return;
-  const move = undoStack.pop();
-  if (!move) return;
-  const destStack = getStack(move.dest);
-  destStack.splice(destStack.length - move.cards.length, move.cards.length);
-  const sourceStack = getStack(move.source);
-  sourceStack.push(...move.cards);
-  state.moves = Math.max(0, state.moves - 1);
-  selection = null;
-  render();
-}
 
 function checkForWin() {
   const complete = state.foundations.every((stack) => stack.length === 13);
@@ -583,11 +568,10 @@ function checkForWin() {
   state.won = true;
   stopTimer();
   selection = null;
-  undoStack = [];
-  recordGameEnd(true);
+  session.finish();
   updateStatus('You win! Click New Game to play again.');
   updateHud();
-  showWinPopup();
+  if (motionEnabled()) showWinPopup();
 }
 
 function buildCardElement(card, pileType, pileIndex, cardIndex, { reuse = true } = {}) {
@@ -675,7 +659,12 @@ function render() {
   renderFoundations();
   renderTableau();
   updateHud();
+  const free = countEmptyFreeCells(state.freecells);
+  const capacity = !options.allowSupermove ? 1 : options.disableSupermoveCap ? '∞' :
+    maxMovableToNonEmptyTableau(state.tableau, state.freecells);
+  document.getElementById('capacity').textContent = free + ' free · Max ' + capacity;
   cleanupDanglingPreviews();
+  session.rendered();
 }
 
 function cleanupDanglingPreviews() {
@@ -1082,7 +1071,7 @@ function attachEvents() {
   freecellsEl.addEventListener('click', handleSlotClick);
   foundationsEl.addEventListener('click', handleSlotClick);
 
-  newBtn.addEventListener('click', () => newGame({ randomize: true }));
+  newBtn.addEventListener('click', () => session.requestNew(() => newGame({ randomize: true })));
   selectGameBtn.addEventListener('click', () => {
     selectGameInput.value = String(currentDealNumber || 1);
     openModal(selectGameModal);
@@ -1091,16 +1080,17 @@ function attachEvents() {
     updateStatsDisplay();
     openModal(statsModal);
   });
-  undoBtn.addEventListener('click', () => undo());
   autoMoveBtn.addEventListener('click', () => autoMoveAll());
 
   selectGameOk.addEventListener('click', () => {
     const value = Number(selectGameInput.value);
     const safeNumber = Number.isFinite(value) ? Math.max(1, Math.min(DEAL_MAX, value)) : 1;
     closeModal(selectGameModal);
-    options.dealMode = 'microsoft';
-    applyOptions();
-    newGame({ dealNumber: safeNumber });
+    session.requestNew(() => {
+      options.dealMode = 'microsoft';
+      applyOptions();
+      newGame({ dealNumber: safeNumber });
+    });
   });
   selectGameCancel.addEventListener('click', () => closeModal(selectGameModal));
 
@@ -1147,7 +1137,7 @@ function attachEvents() {
     }
     if (ev.key === 'F2') {
       ev.preventDefault();
-      newGame({ randomize: true });
+      newBtn.click();
     } else if (ev.key === 'F3') {
       ev.preventDefault();
       selectGameInput.value = String(currentDealNumber || 1);
@@ -1161,11 +1151,42 @@ function attachEvents() {
       optionsBtn.click();
     } else if (ev.key === 'F10') {
       ev.preventDefault();
-      undo();
+      session.travel(false);
     }
   });
 }
 
+const session = createSession({
+  game: 'freecell',
+  mode: () => 'FreeCell · ' + options.dealMode,
+  current: () => state,
+  onResult: recordGameEnd,
+  restore(saved, message) {
+    stopWinPopup();
+    clearDragPreview();
+    clearDropIndicator();
+    selection = dragState = null;
+    clickTracker = { cardKey: null, time: 0 };
+    state = saved;
+    currentDealNumber = state.dealNumber;
+    stopTimer();
+    if (state.started && !state.won) startTimer();
+    render();
+    updateStatus(state.won ? 'You win!' : message);
+  },
+  suggest: () => tableauHint(state, {
+    foundation(card) {
+      const i = SUITS.indexOf(card.suit);
+      return canPlaceOnFoundation(card, state.foundations[i], i) ? i : -1;
+    },
+    canPlace: canPlaceOnTableau,
+    movable: (cards, stack) => cards.length === 1 || (options.allowSupermove && isValidTableauSequence(cards) &&
+      (options.disableSupermoveCap || cards.length <= maxMovableToTableau({
+        tableauPiles: state.tableau, freePiles: state.freecells, destIsEmptyTableau: !stack.length,
+      }))),
+  }),
+});
+
 applyOptions();
 attachEvents();
-newGame({ randomize: true });
+if (!session.resume()) newGame({ randomize: true });

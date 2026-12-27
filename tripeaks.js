@@ -1,3 +1,6 @@
+import { createSession } from './card_session.js';
+import { sequenceHint } from './card_hints.js';
+import { motionEnabled } from './card_effects.js';
 import { bindCardSettings } from './card_settings.js';
 import { createGameCardRenderer, SUITS } from './card_renderer.js';
 import { CardLayout } from './card_layout.js';
@@ -13,7 +16,7 @@ const optShowHints = document.getElementById('opt-show-hints');
 const cardRenderer = createGameCardRenderer(render);
 const cardLayout = new CardLayout();
 
-let state = null, undoSnapshot = null;
+let state = null;
 let showHints = false;
 
 const BASE_COUNT = 10;
@@ -59,11 +62,11 @@ function deal() {
   return { peaks, base, stock: deck, waste: [wasteCard], score: 0, moves: 0, streak: 0 };
 }
 
-function clone(o) { return JSON.parse(JSON.stringify(o)); }
 
 function newGame() {
+  session.abandon();
   state = deal();
-  undoSnapshot = null;
+  session.start();
   render();
   statusEl.textContent = 'Ready';
 }
@@ -141,7 +144,8 @@ function removeCard(loc) {
 function playCard(loc) {
   const card = getCard(loc);
   if (!card || !card.faceUp || !canPlay(card)) return false;
-  undoSnapshot = clone(state);
+  session.before();
+  const peakCleared = loc.type === 'peak' && loc.r === 0;
   removeCard(loc);
   card.faceUp = true;
   state.waste.push(card);
@@ -151,30 +155,31 @@ function playCard(loc) {
   updateFaceUp();
   checkWin();
   render();
+  if (peakCleared && !state.won) {
+    statusEl.textContent = 'Peak cleared! Run of ' + state.streak;
+    if (motionEnabled()) peaksEl.animate([{ filter: 'brightness(1.5)' }, { filter: 'none' }], { duration: 350 });
+  }
   return true;
 }
 
 function flipStock() {
   if (!allLocations().length) return;
   if (!state.stock.length) { statusEl.textContent = 'Stock empty.'; return; }
-  undoSnapshot = clone(state);
+  session.before();
   const card = state.stock.pop();
   card.faceUp = true;
   state.waste.push(card);
   state.streak = 0;
   state.moves++;
   render();
+  if (!state.stock.length && !hasLegalMoves()) {
+    state.blocked = true;
+    session.finish();
+  }
   statusEl.textContent = hasLegalMoves() ? 'Flipped stock.'
     : state.stock.length ? 'No playable cards. Draw again.' : 'No moves left. Game over.';
 }
 
-function undo() {
-  if (!undoSnapshot) return;
-  state = clone(undoSnapshot);
-  undoSnapshot = null;
-  render();
-  statusEl.textContent = 'Undid last move.';
-}
 
 function hasLegalMoves() {
   return allLocations().some(loc => {
@@ -188,8 +193,11 @@ function checkWin() {
   if (remaining === 0) {
     statusEl.textContent = '🎉 You cleared all peaks!';
     state.score += state.stock.length * 10;
-    render();
+    state.won = true;
+    session.finish();
   } else if (!hasLegalMoves() && !state.stock.length) {
+    state.blocked = true;
+    session.finish();
     statusEl.textContent = 'No moves left. Game over.';
   } else {
     statusEl.textContent = `Streak: ${state.streak}`;
@@ -203,7 +211,8 @@ function render() {
   renderWaste();
   scoreEl.textContent = state.score;
   movesEl.textContent = state.moves;
-  document.getElementById('undo').disabled = !undoSnapshot;
+  document.getElementById('run').textContent = state.streak + ' · next ×' + (state.streak + 1);
+  session.rendered();
 }
 
 function createSlot(attrs) {
@@ -316,8 +325,24 @@ peaksEl.addEventListener('click', e => {
 
 stockEl.addEventListener('click', flipStock);
 document.getElementById('flip-stock').addEventListener('click', flipStock);
-document.getElementById('new-game').addEventListener('click', newGame);
-document.getElementById('undo').addEventListener('click', undo);
+document.getElementById('new-game').addEventListener('click', () => session.requestNew(newGame));
+
+const session = createSession({
+  game: 'tripeaks',
+  mode: () => 'TriPeaks',
+  current: () => state,
+  suggest() {
+    const locations = allLocations().filter(loc => getCard(loc).faceUp);
+    const visible = locations.map(loc => [getCard(loc)]);
+    return sequenceHint(visible, getWasteTop(), (card, top) => isAdjacent(card.value, top.value),
+      card => locations.some(loc => loc.type === 'peak' && !loc.r && getCard(loc) === card) ? 1 : 0);
+  },
+  restore(saved, message) {
+    state = saved;
+    render();
+    statusEl.textContent = state.won ? 'You cleared all peaks!' : state.blocked ? 'No moves left. Game over.' : message;
+  },
+});
 
 // Settings
 bindCardSettings({ storageKey: 'wingames.tripeaks' });
@@ -325,4 +350,4 @@ showHints = optShowHints.checked;
 optShowHints.addEventListener('change', () => { showHints = optShowHints.checked; render(); });
 
 cardLayout.init({ constraints: [{ columns: 10, gapless: true, element: peaksEl }], observeElements: [peaksEl], onUpdate: () => state && render() });
-newGame();
+if (!session.resume()) newGame();

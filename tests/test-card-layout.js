@@ -296,6 +296,7 @@ test('Klondike stages rule edits, charges once per Vegas deal and keeps appearan
   await page.locator('#stock').tap();
   await expect(waste).toHaveCount(1);
   await page.locator('#new-game').tap();
+  await page.locator('#confirm-deal [value=ok]').tap();
   await expect(page.locator('#score')).toHaveText('-104');
   await page.reload();
   await expect(page.locator('#status')).toContainText('Draw 1 | Vegas');
@@ -432,6 +433,7 @@ for (const game of ['yukon', 'russian']) {
     await page.locator('a[href="' + game + '.html"]').tap();
     const columns = page.locator('.tableau-col');
     const cards = i => columns.nth(i).locator('.card');
+    await expect(columns).toHaveCount(7);
     await expect(page.locator('#stock, #waste')).toHaveCount(0);
     expect(await columns.evaluateAll(cols => cols.map(col => [
       col.children.length, col.querySelectorAll('.face-down').length,
@@ -475,6 +477,7 @@ for (const game of ['yukon', 'russian']) {
     await first.tap();
     await expect(first.locator('.corner.top')).toHaveText(['K', 'A']);
     await page.locator('#new-game').tap();
+    await page.locator('#confirm-deal [value=ok]').tap();
     await expect(page.locator('#tableau .card')).toHaveCount(52);
     await expect(page.locator('#home-count')).toHaveText('0');
   });

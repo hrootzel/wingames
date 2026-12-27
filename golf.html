@@ -20,6 +20,7 @@
         <div><span id="score-label">Strokes</span>: <span id="score">0</span></div>
         <div>Moves: <span id="moves">0</span></div>
         <div>Time: <span id="time">0:00</span></div>
+        <div>Run: <span id="run">0</span></div>
         <div id="hole-row">Hole: <span id="hole">1</span></div>
         <div id="total-row">Total: <span id="total">0</span></div>
       </div>
@@ -43,6 +44,7 @@
           <div id="waste" class="pile waste"></div>
         </div>
       </div>
+      <div id="hole-strip" hidden></div>
       <div class="tableau-wrap">
         <div class="label">Tableau (7 columns)</div>
         <div id="tableau" class="tableau golf-tableau"></div>
@@ -51,6 +53,7 @@
 
     <div class="control-group bottom-controls golf-controls">
       <button id="new-game">New Game</button>
+      <button id="hole-result" hidden>Results</button>
       <button id="flip-stock">Draw</button>
       <button id="undo" disabled>Undo</button>
     </div>

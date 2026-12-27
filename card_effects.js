@@ -1,7 +1,7 @@
 export const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 
 export function motionEnabled() {
-  return !reducedMotion.matches && !document.getElementById('instant').checked;
+  return !reducedMotion.matches && !document.getElementById('instant')?.checked;
 }
 
 export function dealCard(wrap, delay = 0) {

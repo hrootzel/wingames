@@ -173,7 +173,10 @@ export function calcStackSpacing(options = {}) {
     tightenEnd = 24,
   } = options;
 
-  if (stackLength <= 1) return baseSpacing;
+  // On narrow portrait boards use spare height for larger tap targets.
+  const spacing = window.innerWidth <= 640 && window.innerHeight > window.innerWidth
+    ? Math.max(baseSpacing, Math.min(32, Math.round(cardWidth * 0.62))) : baseSpacing;
+  if (stackLength <= 1) return spacing;
 
   const availableHeight = Math.max(0, viewportHeight - containerTop - bottomMargin);
   const fitSpacing = (availableHeight - cardHeight) / (stackLength - 1);
@@ -181,9 +184,9 @@ export function calcStackSpacing(options = {}) {
   const t = stackLength <= tightenStart
     ? 0
     : Math.min(1, (stackLength - tightenStart) / (tightenEnd - tightenStart));
-  const desiredSpacing = baseSpacing - t * (baseSpacing - minSpacing);
+  const desiredSpacing = spacing - t * (spacing - minSpacing);
 
-  return Math.max(minSpacing, cornerHeight(cardWidth), Math.min(baseSpacing, desiredSpacing, fitSpacing));
+  return Math.max(minSpacing, cornerHeight(cardWidth), Math.min(spacing, desiredSpacing, fitSpacing));
 }
 
 /**
