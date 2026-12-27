@@ -117,10 +117,19 @@
   border-color: #9ca3af;
 }
 
-[data-deck="classic"] {
-  --deck-back: repeating-linear-gradient(45deg, #fff2 0 1px, transparent 1px 6px),
-    repeating-linear-gradient(-45deg, #fff2 0 1px, transparent 1px 6px), #882339;
+[data-deck="geometric"] {
+  --deck-color: #882339;
   --deck-edge: #62182a;
+}
+
+[data-deck="classic"] {
+  --deck-color: #193a7a;
+  --deck-edge: #102d65;
+}
+
+[data-deck="geometric"], [data-deck="classic"] {
+  --deck-back: repeating-linear-gradient(45deg, #fff2 0 1px, transparent 1px 6px),
+    repeating-linear-gradient(-45deg, #fff2 0 1px, transparent 1px 6px), var(--deck-color);
 }
 
 /* Pile placeholder */
