@@ -1,5 +1,5 @@
 import { LAYOUTS } from './mahjong_layouts.js';
-import { createTileImage } from './mahjong_tiles.js';
+import { createTileImages } from './mahjong_tiles.js';
 
 const Group = {
   DOTS: 'DOTS',
@@ -228,7 +228,7 @@ function makeType(group, rank, emoji, opts = {}) {
     group,
     rank,
     emoji,
-    image: createTileImage(group, rank),
+    images: createTileImages(group, rank),
     tint: opts.tint || null,
     tintKey: opts.tintKey || null,
     badge: opts.badge || null,
@@ -664,8 +664,8 @@ function drawTile(tile, highlight) {
   roundRect(ctx, x + 3, y + 3, tileW, tileH, radius);
   ctx.fill();
 
-  const traditional = settings.tileSet === 'traditional';
-  ctx.fillStyle = traditional ? '#fff8e4' : base;
+  const image = tile.type.images[settings.tileSet];
+  ctx.fillStyle = settings.tileSet === 'geometric' ? '#fffaea' : image ? '#fff8e4' : base;
   roundRect(ctx, x, y, tileW, tileH, radius);
   ctx.fill();
 
@@ -702,8 +702,8 @@ function drawTile(tile, highlight) {
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
 
-  if (traditional && tile.type.image.complete && tile.type.image.naturalWidth) {
-    ctx.drawImage(tile.type.image, x, y, tileW, tileH);
+  if (image?.complete && image.naturalWidth) {
+    ctx.drawImage(image, x, y, tileW, tileH);
   } else if (tile.type.isText) {
     ctx.font = `700 ${textSize}px "Trebuchet MS", sans-serif`;
     ctx.fillStyle = tile.type.textColor || '#1f2937';
@@ -1007,11 +1007,12 @@ function loadSettings() {
   const preset = localStorage.getItem(STORAGE.preset) || Preset.BEGINNER;
   const presetDefaults = PRESET_DEFAULTS[preset] || PRESET_DEFAULTS[Preset.BEGINNER];
   const layout = localStorage.getItem(STORAGE.layout) || presetDefaults.layout;
+  const tileSet = localStorage.getItem(STORAGE.tileSet);
   return {
     preset,
     layout: layout in LAYOUTS ? layout : presetDefaults.layout,
     seed: localStorage.getItem(STORAGE.seed) || '',
-    tileSet: localStorage.getItem(STORAGE.tileSet) === 'emoji' ? 'emoji' : 'traditional',
+    tileSet: ['emoji', 'geometric'].includes(tileSet) ? tileSet : 'traditional',
     solvable: localStorage.getItem(STORAGE.solvable) !== 'false',
     allowHint: localStorage.getItem(STORAGE.allowHint) !== 'false',
     allowUndo: localStorage.getItem(STORAGE.allowUndo) !== 'false',
@@ -1148,4 +1149,5 @@ initTheme();
 attachEvents();
 tileGuide.hidden = settings.tileSet === 'emoji';
 buildGame();
-Promise.allSettled(BASE_TYPES.map(type => type.image.decode())).then(() => render());
+const images = BASE_TYPES.flatMap(type => Object.values(type.images));
+Promise.allSettled(images.map(image => image.decode())).then(() => render());

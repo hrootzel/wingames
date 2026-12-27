@@ -1,4 +1,6 @@
 ﻿// Transparent faces share the canvas tile body, selection outlines and hint effects.
+import { geometricFaces } from './mahjong_geometric.js';
+
 const red = '#bd2426';
 const green = '#00724c';
 const blue = '#14478c';
@@ -139,9 +141,16 @@ const faces = {
   DRAGON: dragon, FLOWER: flower, SEASON: season,
 };
 
-export function createTileImage(group, rank) {
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="160" height="200" viewBox="0 0 80 100">${faces[group](rank)}</svg>`;
+function createTileImage(artwork, viewBox) {
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="160" height="200" viewBox="0 0 ${viewBox}">${artwork}</svg>`;
   const image = new Image();
   image.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
   return image;
+}
+
+export function createTileImages(group, rank) {
+  return {
+    traditional: createTileImage(faces[group](rank), '80 100'),
+    geometric: createTileImage(geometricFaces[`${group}-${rank}`], '100 125'),
+  };
 }
