@@ -42,15 +42,6 @@
 
 [data-solitaire] .tableau-col { padding-top: 0; }
 
-@media (max-width: 600px) {
-  [data-solitaire] .app-header {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto auto;
-  }
-  [data-solitaire] .quick-stats { flex-direction: column; gap: 0; }
-  [data-solitaire] .subtitle { font-size: 13px; }
-}
-
 /* Reserve the full width for the tableau on short, wide screens. */
 @media (min-width: 640px) and (max-height: 540px) {
   [data-solitaire] #app {

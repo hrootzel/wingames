@@ -7,13 +7,14 @@
   <title>Pyramid Solitaire</title>
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="pyramid.css">
+  <link rel="stylesheet" href="solitaire_ui.css">
 </head>
 <body class="pyramid">
   <div id="app">
     <header class="app-header compact-header">
       <div>
         <h1>Pyramid</h1>
-        <p class="subtitle">Remove pairs that sum to 13. Kings remove alone.</p>
+        <p class="subtitle">Pair cards to make 13.</p>
       </div>
       <div class="quick-stats">
         <div>Score: <span id="score">0</span></div>
@@ -21,7 +22,7 @@
       </div>
       <button id="options" class="icon-button" aria-label="Settings" title="Settings" aria-haspopup="dialog" aria-controls="options-modal">&#9881;</button>
     </header>
-    <div class="hud"><div class="status-row"><span id="status">Ready</span></div></div>
+    <div class="hud"><div class="status-row"><span id="status" role="status">Ready</span></div></div>
     <div class="board">
       <div id="pyramid" class="pyramid-grid"></div>
       <div class="top-row pyramid-top">
@@ -34,7 +35,7 @@
       <button id="flip-stock">Draw</button>
       <button id="undo" disabled>Undo</button>
     </div>
-    <p class="tips">Click two cards that sum to 13 to remove them (A=1, J=11, Q=12, K=13). Kings remove alone. Click stock to draw.</p>
+    <p id="instructions" hidden>Select two exposed cards that total 13. Aces count as 1, jacks as 11 and queens as 12. Remove kings individually. Draw from the stock to find a match. Turn on Show valid moves in Settings to highlight playable cards.</p>
   </div>
 
   <dialog id="options-modal" class="card-settings ms-modal-card" aria-labelledby="options-title">
@@ -51,6 +52,7 @@
     </div>
   </dialog>
 
+  <script type="module" src="solitaire_ui.js"></script>
   <script type="module" src="pyramid.js"></script>
 </body>
 </html>

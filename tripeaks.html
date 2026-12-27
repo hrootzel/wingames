@@ -7,13 +7,14 @@
   <title>TriPeaks</title>
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="tripeaks.css">
+  <link rel="stylesheet" href="solitaire_ui.css">
 </head>
 <body class="tripeaks">
   <div id="app">
     <header class="app-header compact-header">
       <div>
         <h1>TriPeaks</h1>
-        <p class="subtitle">Clear the peaks by playing cards ±1 from the waste.</p>
+        <p class="subtitle">Clear all three peaks.</p>
       </div>
       <div class="quick-stats">
         <div>Score: <span id="score">0</span></div>
@@ -21,7 +22,7 @@
       </div>
       <button id="options" class="icon-button" aria-label="Settings" title="Settings" aria-haspopup="dialog" aria-controls="options-modal">&#9881;</button>
     </header>
-    <div class="hud"><div class="status-row"><span id="status">Ready</span></div></div>
+    <div class="hud"><div class="status-row"><span id="status" role="status">Ready</span></div></div>
     <div class="board">
       <div id="peaks" class="tripeaks-grid"></div>
       <div class="top-row tripeaks-top">
@@ -31,10 +32,10 @@
     </div>
     <div class="control-group bottom-controls">
       <button id="new-game">New Game</button>
-      <button id="flip-stock">Flip Stock</button>
+      <button id="flip-stock">Draw</button>
       <button id="undo" disabled>Undo</button>
     </div>
-    <p class="tips">Click a free card to play it on the waste (±1 rank, wrapping K↔A). Click stock to draw.</p>
+    <p id="instructions" hidden>Play an uncovered card one rank higher or lower than the waste card. Aces and kings connect. Draw from the stock when stuck. Turn on Show valid moves in Settings to highlight playable cards.</p>
   </div>
 
   <dialog id="options-modal" class="card-settings ms-modal-card" aria-labelledby="options-title">
@@ -51,6 +52,7 @@
     </div>
   </dialog>
 
+  <script type="module" src="solitaire_ui.js"></script>
   <script type="module" src="tripeaks.js"></script>
 </body>
 </html>

@@ -281,7 +281,7 @@ test('Klondike stages rule edits, charges once per Vegas deal and keeps appearan
   await page.selectOption('#score-mode', 'vegas');
   await page.selectOption('#deck-style', 'classic');
   await page.keyboard.press('Escape');
-  await expect(page.locator('dialog')).toBeHidden();
+  await expect(page.locator('dialog[open]')).toHaveCount(0);
   await expect(waste).toHaveCount(3);
   await expect(page.locator('#undo')).toBeEnabled();
   await expect(page.locator('#status')).toContainText('Draw 3 | Standard');
@@ -340,7 +340,7 @@ test('Blackjack settings isolate keyboard shortcuts and defer rule changes', asy
   await page.keyboard.press('s');
   await expect(page.locator('#player-hands .card')).toHaveCount(2);
   await page.mouse.click(5, 5);
-  await expect(page.locator('dialog')).toBeHidden();
+  await expect(page.locator('dialog[open]')).toHaveCount(0);
   await expect(page.locator('#stand')).toBeEnabled();
   await page.locator('#stand').tap();
   await page.locator('#deal').tap();

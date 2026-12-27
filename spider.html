@@ -7,13 +7,14 @@
   <title>Spider Solitaire</title>
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="spider.css">
+  <link rel="stylesheet" href="solitaire_ui.css">
 </head>
 <body>
   <div id="app">
     <header class="app-header compact-header">
       <div>
         <h1>Spider Solitaire</h1>
-        <p class="subtitle">Drag or click to move suited runs.</p>
+        <p class="subtitle">Complete eight suited runs.</p>
       </div>
       <div class="quick-stats">
         <div>Completed: <span id="completed">0</span> / 8</div>
@@ -24,7 +25,7 @@
 
     <div class="hud">
       <div class="status-row">
-        <span id="status">Ready</span>
+        <span id="status" role="status">Ready</span>
       </div>
     </div>
 
@@ -60,9 +61,7 @@
       <button id="undo" disabled>Undo</button>
     </div>
 
-    <p class="tips">
-      Click a face-up run to select, then click another column (or drag) to move it. You can drop on any card that is one higher, or any empty column. Deal adds one face-up card to each column (only when no column is empty). Complete a suited King to Ace run to remove it; finish 8 runs to win.
-    </p>
+    <p id="instructions" hidden>Move a single face-up card or a descending run of one suit onto a card one rank higher or into an empty column. Select the run and destination, or drag. Fill all columns before dealing a row. Complete eight suited runs from king to ace to win.</p>
   </div>
 
   <dialog id="options-modal" class="card-settings ms-modal-card" aria-labelledby="options-title">
@@ -83,6 +82,7 @@
     </div>
   </dialog>
 
+  <script type="module" src="solitaire_ui.js"></script>
   <script type="module" src="spider.js"></script>
 </body>
 </html>

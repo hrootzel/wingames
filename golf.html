@@ -7,13 +7,14 @@
   <title>Golf Solitaire</title>
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="golf.css">
+  <link rel="stylesheet" href="solitaire_ui.css">
 </head>
 <body class="golf">
   <div id="app" class="golf-app">
     <header class="app-header compact-header golf-header">
       <div>
         <h1>Golf Solitaire</h1>
-        <p class="subtitle">Clear the tableau by building up or down on the waste.</p>
+        <p class="subtitle">Play one rank higher or lower.</p>
       </div>
       <div class="quick-stats golf-stats">
         <div><span id="score-label">Strokes</span>: <span id="score">0</span></div>
@@ -27,7 +28,7 @@
 
     <div class="hud">
       <div class="status-row">
-        <span id="status">Ready</span>
+        <span id="status" role="status">Ready</span>
       </div>
     </div>
 
@@ -41,11 +42,6 @@
           <div class="label">Waste</div>
           <div id="waste" class="pile waste"></div>
         </div>
-        <div class="golf-legend">
-          <div class="label">Rules</div>
-          <div class="golf-rule">Play any top card that is one rank higher or lower.</div>
-          <div class="golf-rule">Flip stock when stuck. No tableau moves.</div>
-        </div>
       </div>
       <div class="tableau-wrap">
         <div class="label">Tableau (7 columns)</div>
@@ -55,14 +51,11 @@
 
     <div class="control-group bottom-controls golf-controls">
       <button id="new-game">New Game</button>
-      <button id="flip-stock">Flip Stock</button>
+      <button id="flip-stock">Draw</button>
       <button id="undo" disabled>Undo</button>
     </div>
 
-    <p class="tips">
-      Click a top card to move it onto the waste. Click the stock (or Flip Stock) to draw a new waste card.
-      Clear all tableau cards to win the hole.
-    </p>
+    <p id="instructions" hidden>Move an exposed card one rank above or below the waste card. Draw from the stock when stuck. Clear the tableau to win the hole. Settings control ace and king moves, scoring, and the number of holes.</p>
   </div>
 
   <div id="result-modal" class="ms-modal hidden" role="dialog" aria-modal="true" aria-labelledby="result-title">
@@ -116,7 +109,7 @@
         <input type="checkbox" id="opt-auto-flip"> Auto flip when no moves
       </label>
       <label class="checkbox">
-        <input type="checkbox" id="opt-show-hints"> Show playable hints
+        <input type="checkbox" id="opt-show-hints"> Show valid moves
       </label>
     </div>
     <div class="ms-modal-actions">
@@ -124,6 +117,7 @@
     </div>
   </dialog>
 
+  <script type="module" src="solitaire_ui.js"></script>
   <script type="module" src="golf.js"></script>
 </body>
 </html>

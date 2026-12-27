@@ -7,13 +7,14 @@
   <title>FreeCell</title>
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="freecell.css">
+  <link rel="stylesheet" href="solitaire_ui.css">
 </head>
 <body class="freecell">
   <div id="app" class="freecell-app" data-size="md">
     <header class="app-header compact-header freecell-header">
       <div>
         <h1>FreeCell</h1>
-        <p class="subtitle">Microsoft-style deals, classic rules.</p>
+        <p class="subtitle">Numbered and random deals</p>
       </div>
       <div class="quick-stats freecell-stats">
         <div>Game: <span id="deal-number">1</span></div>
@@ -25,7 +26,7 @@
 
     <div class="hud">
       <div class="status-row">
-        <span id="status">Ready</span>
+        <span id="status" role="status">Ready</span>
       </div>
     </div>
 
@@ -54,10 +55,7 @@
       <button id="undo" disabled>Undo</button>
     </div>
 
-    <p class="tips">
-      Click a card to select, then click a destination. Dragging is supported for moving stacks when legal.
-      Double-click a card to send it to a foundation. Use Select Game for numbered deals (1-32000).
-    </p>
+    <p id="instructions" hidden>Build down in alternating colors. Select a card and its destination, or drag a legal run. Use free cells for temporary storage. Build each foundation from ace to king. Double-click an exposed card to send it home. Select Game opens numbered deals 1 to 32000.</p>
   </div>
 
   <div id="select-game-modal" class="ms-modal hidden" role="dialog" aria-modal="true" aria-labelledby="select-game-title">
@@ -136,6 +134,7 @@
     </div>
   </dialog>
 
+  <script type="module" src="solitaire_ui.js"></script>
   <script type="module" src="freecell.js"></script>
 </body>
 </html>

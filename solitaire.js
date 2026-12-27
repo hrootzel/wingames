@@ -29,6 +29,8 @@ function getStackSpacing(stackLength) {
     cardWidth: m.cardWidth,
     baseSpacing: m.stackSpacing,
     minSpacing: 10,
+    // Leave room for the controls below the long Yukon and Russian columns.
+    bottomMargin: hasStock ? 28 : 60,
   });
 }
 

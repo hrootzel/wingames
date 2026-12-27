@@ -7,13 +7,14 @@
   <title>Yukon</title>
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="solitaire.css">
+  <link rel="stylesheet" href="solitaire_ui.css">
 </head>
 <body data-solitaire="yukon">
   <div id="app">
     <header class="app-header compact-header">
       <div>
         <h1>Yukon</h1>
-        <p class="subtitle">No stock. All 52 cards start on the table.</p>
+        <p class="subtitle">Build down in alternating colors.</p>
       </div>
       <div class="quick-stats">
         <div>Home: <span id="home-count">0</span>/52</div>
@@ -24,7 +25,7 @@
 
     <div class="hud">
       <div class="status-row">
-        <span id="status">Ready</span>
+        <span id="status" role="status">Ready</span>
       </div>
     </div>
 
@@ -49,15 +50,11 @@
 
     <div class="control-group bottom-controls">
       <button id="new-game">New Game</button>
-      <button id="auto-move">Auto move</button>
+      <button id="auto-move">Auto Move</button>
       <button id="undo" disabled>Undo</button>
     </div>
 
-    <p class="tips">
-      Tap or drag any face-up card to move it and everything below it, even when the cards are out of order.
-      Place it on a card one rank higher and alternate colors. Only Kings or groups starting with a King can fill empty columns.
-      Double-click an exposed card to send it to a foundation. Build all four suits from Ace to King to win.
-    </p>
+    <p id="instructions" hidden>Tap or drag any face-up card to move it and everything below it, even when the cards are out of order. Place it on a card one rank higher and alternate colors. Only Kings or groups starting with a King can fill empty columns. Double-click an exposed card to send it to a foundation. Build all four suits from Ace to King to win.</p>
   </div>
 
   <dialog id="options-modal" class="card-settings ms-modal-card" aria-labelledby="options-title">
@@ -70,6 +67,7 @@
     </div>
   </dialog>
 
+  <script type="module" src="solitaire_ui.js"></script>
   <script type="module" src="solitaire.js"></script>
 </body>
 </html>

@@ -664,12 +664,6 @@ function attachEvents() {
   });
 
   if (undoBtn) undoBtn.addEventListener('click', undo);
-  document.addEventListener('keydown', (ev) => {
-    if ((ev.ctrlKey || ev.metaKey) && (ev.key === 'z' || ev.key === 'Z')) {
-      ev.preventDefault();
-      undo();
-    }
-  });
 
   // Initialize layout system
   cardLayout.init({
