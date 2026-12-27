@@ -72,6 +72,7 @@ const tileBackgrounds = {
   traditional: '#fff8e4',
   geometric: '#fffaea',
   giverny: '#fff9e9',
+  arles: '#fff8e4',
 };
 const PULSE = {
   hint: { color: '#fbbf24', duration: 1400, min: 0.18, max: 0.45, speed: 2.2 },

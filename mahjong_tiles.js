@@ -1,6 +1,7 @@
 ﻿// Transparent faces share the canvas tile body, selection outlines and hint effects.
 import { geometricFaces } from './mahjong_geometric.js';
 import { givernyFaces } from './mahjong_giverny.js';
+import { arlesFaces } from './mahjong_arles.js';
 
 const red = '#bd2426';
 const green = '#00724c';
@@ -155,5 +156,6 @@ export function createTileImages(group, rank) {
     traditional: createTileImage(faces[group](rank), '80 100'),
     geometric: createTileImage(geometricFaces[key], '100 125'),
     giverny: createTileImage(givernyFaces[key], '100 125'),
+    arles: createTileImage(arlesFaces[key], '100 125'),
   };
 }
