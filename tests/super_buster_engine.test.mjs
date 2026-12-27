@@ -10,6 +10,7 @@ import {
   collideBallWithSolid,
   advanceHarpoon,
   harpoonHitsBall,
+  findBulletSolidHit,
   findLadderAtPosition,
   findPlayerSupportY,
   findSupportBelowY,
@@ -461,4 +462,75 @@ test('updatePlayerMovement enters ladder when pressing down from platform above 
   assert.equal(player.onLadder, true);
   assert.equal(player.x, 320);
   assert.ok(player.y > 214);
+});
+
+test('advanceHarpoon deactivates sticky wire when anchored solid is destroyed', () => {
+  const solid = { x: 200, y: 180, w: 100, h: 12, _destroyed: false };
+  const harpoon = {
+    active: true,
+    x: 250,
+    yBottom: 308,
+    yTop: 220,
+    extendSpeed: 900,
+    stickTime: 2.2,
+    state: 'extend',
+    timer: 0,
+  };
+  const stuckRes = advanceHarpoon(harpoon, 0.1, [solid], 0);
+  assert.equal(stuckRes.stuck, true);
+  assert.equal(harpoon.state, 'stick');
+  assert.equal(harpoon.stuckSolid, solid);
+
+  solid._destroyed = true;
+  const afterRes = advanceHarpoon(harpoon, 1 / 60, [solid], 0);
+  assert.equal(afterRes.anchorBroken, true);
+  assert.equal(harpoon.active, false);
+});
+
+test('collideBallWithSolid enforces minimum rebound on platform tops when jumpSpeed is provided', () => {
+  const rect = { x: 120, y: 200, w: 200, h: 12 };
+  const ball = { type: 'normal', size: 1, x: 220, y: 188, prevX: 220, prevY: 182, vx: 0, vy: 15 };
+  const hit = collideBallWithSolid(ball, rect, RADIUS, { jumpSpeed: [360, 450, 520, 580] });
+  assert.equal(hit, true);
+  assert.equal(ball.y, rect.y - RADIUS[1]);
+  assert.ok(ball.vy <= -450 * 0.78 + 1e-6);
+});
+
+test('findBulletSolidHit detects active solids and ignores destroyed solids', () => {
+  const solids = [
+    { x: 200, y: 180, w: 100, h: 12, _destroyed: true },
+    { x: 200, y: 140, w: 100, h: 12, _destroyed: false },
+  ];
+  assert.equal(findBulletSolidHit({ x: 250, y: 186, r: 2.6 }, solids), -1);
+  assert.equal(findBulletSolidHit({ x: 250, y: 153, r: 2.6 }, solids), 1);
+});
+
+test('updatePlayerMovement blocks horizontal movement against floor-level barrier but allows passing underneath overhead barrier', () => {
+  const floorBarrier = [{ x: 350, y: 260, w: 16, h: 76, kind: 'barrier' }];
+  const player = {
+    x: 335,
+    y: FLOOR_Y,
+    vy: 0,
+    w: 22,
+    h: 28,
+    onLadder: false,
+    ladderIndex: -1,
+  };
+  updatePlayerMovement(
+    player,
+    { left: false, right: true, up: false, down: false },
+    0.1,
+    { floorY: FLOOR_Y, worldW: WORLD_W, moveSpeed: 220, climbSpeed: 180, ladders: [], solids: floorBarrier },
+  );
+  assert.equal(player.x, 350 - player.w * 0.5);
+
+  const overheadBarrier = [{ x: 350, y: 180, w: 16, h: 110, kind: 'barrier' }];
+  player.x = 335;
+  updatePlayerMovement(
+    player,
+    { left: false, right: true, up: false, down: false },
+    0.1,
+    { floorY: FLOOR_Y, worldW: WORLD_W, moveSpeed: 220, climbSpeed: 180, ladders: [], solids: overheadBarrier },
+  );
+  assert.ok(player.x > 350);
 });

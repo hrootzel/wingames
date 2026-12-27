@@ -140,21 +140,29 @@ export function advanceHarpoon(harpoon, dt, solids = [], ceilingY = 0) {
       h.yTop = hitBottomY;
       h.state = 'stick';
       h.timer = h.stickTime;
+      h.stuckSolid = solids[hitSolidIndex] || null;
       return { stuck: true, stuckAt: 'solid', solidIndex: hitSolidIndex };
     }
     if (newTop <= ceilingY) {
       h.yTop = ceilingY;
       h.state = 'stick';
       h.timer = h.stickTime;
+      h.stuckSolid = null;
       return { stuck: true, stuckAt: 'ceiling', solidIndex: -1 };
     }
     h.yTop = newTop;
     return { stuck: false, stuckAt: null, solidIndex: -1 };
   }
   if (h.state === 'stick') {
+    if (h.stuckSolid && (h.stuckSolid._destroyed || h.stuckSolid.disabled)) {
+      h.active = false;
+      h.stuckSolid = null;
+      return { stuck: false, stuckAt: null, solidIndex: -1, anchorBroken: true };
+    }
     h.timer -= dt;
     if (h.timer <= 0) {
       h.active = false;
+      h.stuckSolid = null;
     }
   }
   return { stuck: false, stuckAt: null, solidIndex: -1 };
@@ -247,7 +255,7 @@ export function clampBallVelocity(ball, options = {}) {
   }
 }
 
-export function collideBallWithSolid(ball, rect, radius = [10, 16, 24, 34]) {
+export function collideBallWithSolid(ball, rect, radius = [10, 16, 24, 34], options = null) {
   const r = radius[ball.size];
   const left = rect.x;
   const right = rect.x + rect.w;
@@ -264,7 +272,14 @@ export function collideBallWithSolid(ball, rect, radius = [10, 16, 24, 34]) {
 
   if (ball.prevY + r <= top && ball.y + r > top) {
     ball.y = top - r;
-    ball.vy = -Math.abs(ball.vy);
+    const type = normalizeBallType(ball.type);
+    const jumpSpeed = options?.jumpSpeed || null;
+    if (jumpSpeed && type !== 'hexa') {
+      const minBounce = jumpSpeed[ball.size] * (type === 'bouncy' ? 0.92 : 0.78);
+      ball.vy = -Math.max(Math.abs(ball.vy), minBounce);
+    } else {
+      ball.vy = -Math.abs(ball.vy);
+    }
     return true;
   }
   if (ball.prevY - r >= bottom && ball.y - r < bottom) {
@@ -322,6 +337,45 @@ export function harpoonHitsBall(harpoon, ball, radius = [10, 16, 24, 34]) {
   const yTop = Math.min(harpoon.yTop, harpoon.yBottom);
   const yBottom = Math.max(harpoon.yTop, harpoon.yBottom);
   return ball.y + r >= yTop && ball.y - r <= yBottom;
+}
+
+export function findBulletSolidHit(bullet, solids = []) {
+  const r = Number.isFinite(Number(bullet?.r)) ? Number(bullet.r) : 2.5;
+  for (let i = 0; i < solids.length; i += 1) {
+    const rect = solids[i];
+    if (!rect || rect._destroyed || rect.disabled) continue;
+    const closestX = clamp(bullet.x, rect.x, rect.x + rect.w);
+    const closestY = clamp(bullet.y, rect.y, rect.y + rect.h);
+    const dx = bullet.x - closestX;
+    const dy = bullet.y - closestY;
+    if (dx * dx + dy * dy <= r * r) {
+      return i;
+    }
+  }
+  return -1;
+}
+
+export function resolvePlayerHorizontalSolids(player, oldX, solids = [], minX = 0, maxX = 640) {
+  const halfW = player.w * 0.5;
+  const playerTop = player.y - player.h;
+  const playerBottom = player.y;
+  for (const solid of solids) {
+    if (!solid || solid._destroyed || solid.disabled) continue;
+    const rectTop = solid.y;
+    const rectBottom = solid.y + solid.h;
+    if (playerTop >= rectBottom - 1 || playerBottom <= rectTop + 4) continue;
+    if (player.x + halfW <= solid.x || player.x - halfW >= solid.x + solid.w) continue;
+    if (player.x > oldX && oldX + halfW <= solid.x + 2) {
+      player.x = solid.x - halfW;
+    } else if (player.x < oldX && oldX - halfW >= solid.x + solid.w - 2) {
+      player.x = solid.x + solid.w + halfW;
+    } else {
+      const distLeft = Math.abs(player.x - (solid.x - halfW));
+      const distRight = Math.abs(player.x - (solid.x + solid.w + halfW));
+      player.x = distLeft <= distRight ? solid.x - halfW : solid.x + solid.w + halfW;
+    }
+  }
+  player.x = clamp(player.x, minX, maxX);
 }
 
 export function findLadderAtPosition(x, y, ladders = [], marginX = 8, marginY = 8) {
@@ -533,6 +587,7 @@ export function updatePlayerMovement(player, input, dt, options = {}) {
     if (horizontal !== 0) {
       player.x = clamp(player.x + horizontal * moveSpeed * dt, minX, maxX);
     }
+    resolvePlayerHorizontalSolids(player, oldX, solids, minX, maxX);
     const supportSnap = 16;
     let supportY = findPlayerSupportY(player.x, player.y, solids, floorY, halfW, supportSnap);
     const ladderTopY = findLadderTopSupportY(player.x, player.y, ladders, halfW, supportSnap);
