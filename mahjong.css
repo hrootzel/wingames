@@ -200,6 +200,8 @@ body.mahjong[data-theme="light"] {
   border-radius: 14px;
   border: 1px solid var(--mj-modal-border);
   width: min(92vw, 460px);
+  max-height: 94vh;
+  overflow-y: auto;
   padding: 16px;
   box-shadow: 0 24px 40px rgba(0, 0, 0, 0.45);
 }
