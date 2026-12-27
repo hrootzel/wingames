@@ -53,6 +53,10 @@ export function evaluateHand(cards) {
 }
 
 export function optimalHold(hand, deck) {
+  return analyzeHolds(hand, deck).best;
+}
+
+export function analyzeHolds(hand, deck) {
   const totals = new Float64Array(32);
   const counts = new Uint32Array(32);
   const cards = [...hand, ...deck];
@@ -73,9 +77,10 @@ export function optimalHold(hand, deck) {
   }
   visit(0, 0, 0);
 
+  const values = totals.map((total, mask) => total / counts[mask]);
   let best = 0;
   for (let mask = 1; mask < 32; mask++) {
-    if (totals[mask] / counts[mask] > totals[best] / counts[best]) best = mask;
+    if (values[mask] > values[best]) best = mask;
   }
-  return best;
+  return { best, values };
 }

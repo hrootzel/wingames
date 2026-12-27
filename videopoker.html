@@ -1,81 +1,103 @@
 <!doctype html>
 <html lang="en" class="card-game poker-table">
 <head>
-  <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Video Poker</title>
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="videopoker.css">
 </head>
 <body class="videopoker">
-  <div id="app">
-    <header class="app-header">
-      <div>
-        <h1>Video Poker</h1>
-        <p class="subtitle">9-6 Jacks or Better</p>
+  <main id="app">
+    <header class="masthead">
+      <div class="brand">
+        <span class="chip" aria-hidden="true">♠︎</span>
+        <div>
+          <h1>Video Poker</h1>
+          <div class="variant">9/6 Jacks or Better</div>
+        </div>
       </div>
-      <button id="options" class="icon-button" aria-label="Settings" title="Settings" aria-haspopup="dialog" aria-controls="options-modal">&#9881;</button>
+      <nav aria-label="Game tools">
+        <button data-open="stats" title="Session stats" aria-label="Session stats">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20v-7m7 7V4m7 16V9" stroke-width="3.5"/></svg>
+        </button>
+        <button data-open="help" title="How to play" aria-label="How to play">?</button>
+        <button id="options" aria-label="Settings" title="Settings" aria-haspopup="dialog" aria-controls="options-modal">&#9881;&#xfe0e;</button>
+      </nav>
     </header>
-
-    <div class="hud">
-      <div class="status-row">
-        <span id="status" role="status">Click Deal to start.</span>
-      </div>
-    </div>
 
     <div class="board">
-      <div class="hands videopoker-layout">
-        <div class="hand">
-          <div class="hand-header">
-            <span>Pay Table</span>
-            <span class="hand-status">Bet 5</span>
-          </div>
-          <div class="paytable-wrap">
-            <table id="paytable" class="paytable"></table>
-          </div>
-        </div>
+      <aside class="payouts">
+        <button class="pay-heading" data-open="full-table">
+          <span>Pay table</span><span>Full table ↗</span>
+        </button>
+        <div id="paytable"></div>
+        <div id="preview"></div>
+      </aside>
 
-        <div class="hand vp-hand">
-          <div class="hand-header">
-            <span>Hand</span>
-            <span class="hand-status" id="hand-name"></span>
-          </div>
-          <div id="cards" class="hand-cards videopoker-cards"></div>
-          <div class="hand-outcome" id="hand-outcome"></div>
-          <div class="vp-footer">
-            <div class="quick-stats vp-stats">
-              <div>Credits: <span id="credits">50</span></div>
-              <div>Bet: <span id="bet">5</span></div>
-              <div>Win: <span id="win">0</span></div>
-            </div>
-            <div class="control-group vp-controls">
-              <button id="deal">Deal</button>
-              <button id="hint" aria-pressed="false" disabled>Hint</button>
-              <button id="new-game">New Game</button>
-            </div>
-          </div>
-        </div>
+      <div class="meters">
+        <div>Credits<strong id="credits">50</strong></div>
+        <div>Bet<strong id="bet">5</strong></div>
+        <div>Win<strong id="win">0</strong></div>
+      </div>
+
+      <section class="vp-hand" aria-label="Poker hand">
+        <h2 id="hand-name"></h2>
+        <div id="cards" class="hand-cards videopoker-cards"></div>
+        <div id="status" role="status"></div>
+      </section>
+
+      <div class="vp-controls">
+        <button id="new-game">New Game</button>
+        <button id="hint" aria-pressed="false" disabled>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18c0-4-4-4-4-9a7 7 0 1 1 14 0c0 5-4 5-4 9ZM10 22h4M12 18v-7m-2-2 2 2 2-2"/></svg>
+          Hint
+        </button>
+        <button id="deal">Deal</button>
       </div>
     </div>
-
-    <p class="tips">
-      Click Deal to receive 5 cards. Tap cards or press 1-5 to hold, then click Draw or press Space/Enter to replace the rest.
-      Toggle Hint to see suggested holds in dashed purple. Only cards marked HOLD are kept.
-      Payouts use the 9-6 Jacks or Better pay table for a fixed 5-coin bet.
-    </p>
-  </div>
+    <footer><kbd>1–5</kbd> Hold cards <kbd>H</kbd> Hint <kbd>Space</kbd> Deal / Draw</footer>
+  </main>
 
   <dialog id="options-modal" class="card-settings ms-modal-card" aria-labelledby="options-title">
-    <header class="ms-modal-header">
-      <h2 id="options-title">Settings</h2>
-    </header>
+    <header class="ms-modal-header"><h2 id="options-title">Settings</h2></header>
     <div class="ms-modal-body">
+      <label class="checkbox"><input type="checkbox" id="trainer">Trainer mode</label>
+      <label class="checkbox"><input type="checkbox" id="instant">Instant play (skip animations)</label>
+      <label class="checkbox" id="haptic-option"><input type="checkbox" id="haptic">Vibrate on hold</label>
     </div>
-    <div class="ms-modal-actions">
-      <button id="options-close">Close</button>
-    </div>
+    <div class="ms-modal-actions"><button id="options-close">Close</button></div>
   </dialog>
 
+  <dialog id="help" aria-labelledby="help-title">
+    <h2 id="help-title">How to play</h2>
+    <p>Deal costs 5 credits. Tap cards or press 1–5 to toggle a hold. Draw replaces all cards without a gold HELD badge. A pair of jacks or better pays.</p>
+    <p>Hint (H) marks the best holds with purple dashes. Tap Hint again to hide them. Suggestions never change your holds.</p>
+    <p>Turn on Trainer mode in Settings for a warning before a draw with a lower average payout. Session stats include assisted hands.</p>
+    <p>Space or Enter deals or draws when no other control has focus. New Game resets credits and session stats.</p>
+    <form method="dialog"><button>Close</button></form>
+  </dialog>
+
+  <dialog id="stats" aria-labelledby="stats-title">
+    <h2 id="stats-title">Session stats</h2>
+    <dl id="results"></dl>
+    <p>Based on completed hands, including those played with hints. Missed value measures the average payout given up by your holds.</p>
+    <form method="dialog"><button>Close</button></form>
+  </dialog>
+
+  <dialog id="full-table" aria-labelledby="pay-title">
+    <h2 id="pay-title">Pay table</h2>
+    <p>The gold column shows your fixed 5-credit bet. Select a hand for an example.</p>
+    <table><thead><tr><th>Hand</th><th>1</th><th>2</th><th>3</th><th>4</th><th>5</th></tr></thead><tbody></tbody></table>
+    <div id="example" aria-live="polite"></div>
+    <form method="dialog"><button>Close</button></form>
+  </dialog>
+
+  <dialog id="warning" aria-labelledby="warning-title">
+    <h2 id="warning-title">A better hold is available</h2>
+    <p id="comparison"></p>
+    <form method="dialog"><button value="hint">Show Hint</button><button value="draw">Draw Anyway</button></form>
+  </dialog>
   <script type="module" src="videopoker.js"></script>
 </body>
 </html>
