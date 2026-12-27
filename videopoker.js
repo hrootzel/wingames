@@ -1,6 +1,7 @@
 // Video Poker (9-6 Jacks or Better).
 
-import { bindCardSettings } from './card_settings.js';
+import { bindCasino, showRows, ignoreShortcut, haptic } from './card_casino.js';
+import { motionEnabled, dealCard, burstStars, glow, countPayout, clearEffects } from './card_effects.js';
 import { SfxEngine } from './sfx_engine.js';
 import { BANK_VIDEO_POKER } from './card_sfx_banks.js';
 import { CardLayout } from './card_layout.js';
@@ -35,7 +36,6 @@ new CardLayout({ maxScale: 1, debounceMs: 16 }).init({
 let state = initialState();
 const paytableRowEls = new Map();
 const warning = byId('warning');
-const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 
 function initialState() {
   return {
@@ -133,7 +133,7 @@ function toggleHold(index) {
   if (!state.hand[index]) return;
   unlockAudio();
   state.hold[index] = !state.hold[index];
-  if (byId('haptic').checked) navigator.vibrate?.(15);
+  haptic();
   sfx.play(BANK_VIDEO_POKER, 'holdToggle', { on: state.hold[index] });
 }
 
@@ -216,15 +216,7 @@ function showStats() {
     'Optimal holds': pct(optimal),
     'Missed value': missed.toFixed(2) + ' credits',
   };
-  const results = byId('results');
-  results.replaceChildren();
-  for (const [label, value] of Object.entries(rows)) {
-    const dt = document.createElement('dt');
-    const dd = document.createElement('dd');
-    dt.textContent = label;
-    dd.textContent = value;
-    results.append(dt, dd);
-  }
+  showRows(rows);
 }
 
 const examples = [
@@ -283,7 +275,7 @@ function renderCards() {
     wrap.className = 'vp-card-wrap';
     wrap.dataset.index = i;
     const label = document.createElement('span');
-    label.className = 'vp-hold-label';
+    label.className = 'vp-hold-label hold-label';
     label.textContent = 'Held';
     wrap.append(buildCardVisual(card || { faceUp: false }), label);
     cardsEl.append(wrap);
@@ -331,36 +323,21 @@ function renderStatus() {
   else statusEl.textContent = state.hand[0] ? 'Deal again to play another hand.' : 'Deal five cards to start.';
 }
 
-function motionEnabled() {
-  return !reducedMotion.matches && !byId('instant').checked;
-}
-
 function animateDeal(replacementsOnly) {
   if (!motionEnabled()) return;
   [...cardsEl.children].forEach((wrap, i) => {
     if (replacementsOnly && state.hold[i]) return;
-    wrap.animate([
-      { opacity: 0, transform: 'perspective(600px) translateY(-22px) rotateY(85deg)' },
-      { opacity: 1, transform: 'perspective(600px) translateY(0) rotateY(0)' },
-    ], { duration: 170, delay: i * 32, fill: 'backwards', easing: 'ease-out' });
+    dealCard(wrap, i * 32);
   });
 }
 
-let counterFrame;
 function celebrate() {
   if (!motionEnabled() || !state.lastWin) return;
   const payout = state.lastWin;
-  const start = performance.now() + 250;
-  const duration = payout >= 125 ? 950 : 350;
-  function count(now) {
-    const fraction = Math.min(1, Math.max(0, (now - start) / duration));
-    const paid = Math.round(payout * fraction);
+  countPayout(payout, paid => {
     creditsEl.textContent = state.credits - payout + paid;
     winEl.textContent = paid;
-    if (fraction < 1) counterFrame = requestAnimationFrame(count);
-  }
-  count(performance.now());
-  const glow = [{ filter: 'brightness(1)' }, { filter: 'brightness(1.45) drop-shadow(0 0 8px #ffd56a)' }, { filter: 'brightness(1)' }];
+  });
   const timing = { duration: 550, delay: 250, iterations: payout >= 45 ? 2 : 1 };
   paytableRowEls.get(state.eval.name)[0].animate(glow, timing);
   handNameEl.animate(glow, timing);
@@ -373,36 +350,13 @@ function celebrate() {
   }
   if (!BIG_WIN_HANDS.has(state.eval.name)) return;
   const bursts = payout === 4000 ? 7 : payout === 250 ? 3 : 1;
-  for (let burst = 0; burst < bursts; burst++) {
-    for (let i = 0; i < 24; i++) {
-      const spark = document.createElement('i');
-      spark.className = 'spark';
-      spark.style.left = [50, 22, 78, 38, 62][burst % 5] + '%';
-      spark.style.top = (burst % 2 ? 48 : 22) + '%';
-      const angle = i * Math.PI / 12;
-      const r = i % 2 ? 95 : 155;
-      handNameEl.parentElement.append(spark);
-      const animation = spark.animate([
-        { transform: 'scale(0.4)', opacity: 1 },
-        { transform: 'translate(' + r * Math.cos(angle) + 'px,' + r * Math.sin(angle) + 'px) rotate(135deg)', opacity: 0 },
-      ], { delay: 260 + burst * 200, duration: 850, easing: 'ease-out', fill: 'both' });
-      animation.onfinish = () => spark.remove();
-    }
-  }
-}
-
-function clearEffects() {
-  cancelAnimationFrame(counterFrame);
-  document.querySelectorAll('.spark').forEach(el => el.remove());
-  for (const el of [handNameEl, ...paytableEl.children]) {
-    el.getAnimations().forEach(animation => animation.cancel());
-  }
+  burstStars(handNameEl.parentElement, bursts);
 }
 
 let drawing = false;
 async function play(force = false) {
   if (drawing) return;
-  clearEffects();
+  clearEffects([handNameEl, ...paytableEl.children]);
   if (state.roundEnded) {
     dealNewHand();
     render();
@@ -447,18 +401,7 @@ function choose(index) {
 }
 
 function attachEvents() {
-  byId('haptic-option').hidden = !navigator.vibrate;
-  bindCardSettings({ storageKey: 'wingames.videopoker.settings' });
-  const setMotion = () => document.body.classList.toggle('instant', !motionEnabled());
-  byId('instant').onchange = setMotion;
-  reducedMotion.addEventListener('change', setMotion);
-  setMotion();
-  for (const button of document.querySelectorAll('[data-open]')) {
-    button.onclick = () => {
-      if (button.dataset.open === 'stats') showStats();
-      byId(button.dataset.open).showModal();
-    };
-  }
+  bindCasino('wingames.videopoker.settings', showStats);
   warning.onclose = () => {
     if (warning.returnValue === 'hint') showHint(true);
     if (warning.returnValue === 'draw') play(true);
@@ -467,7 +410,7 @@ function attachEvents() {
   hintBtn.onclick = () => showHint(!state.showHint);
   newGameBtn.onclick = () => {
     if (drawing) return;
-    clearEffects();
+    clearEffects([handNameEl, ...paytableEl.children]);
     state = initialState();
     render();
   };
@@ -480,7 +423,7 @@ function attachEvents() {
     if (event.detail) wrap.blur();
   };
   document.addEventListener('keydown', event => {
-    if (event.repeat || event.altKey || event.ctrlKey || event.metaKey || document.querySelector('dialog[open]')) return;
+    if (ignoreShortcut(event)) return;
     if (/^[1-5]$/.test(event.key)) choose(Number(event.key) - 1);
     else if (event.key.toLowerCase() === 'h') showHint(!state.showHint);
     else if (event.key === ' ' || event.key === 'Enter') {

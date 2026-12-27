@@ -5,9 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Video Poker</title>
   <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="card_casino.css">
   <link rel="stylesheet" href="videopoker.css">
 </head>
-<body class="videopoker">
+<body class="videopoker casino">
   <main id="app">
     <header class="masthead">
       <div class="brand">
@@ -27,7 +28,7 @@
     </header>
 
     <div class="board">
-      <aside class="payouts">
+      <aside class="payouts casino-panel">
         <button class="pay-heading" data-open="full-table">
           <span>Pay table</span><span>Full table ↗</span>
         </button>
@@ -47,7 +48,7 @@
         <div id="status" role="status"></div>
       </section>
 
-      <div class="vp-controls">
+      <div class="vp-controls actions">
         <button id="new-game">New Game</button>
         <button id="hint" aria-pressed="false" disabled>
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18c0-4-4-4-4-9a7 7 0 1 1 14 0c0 5-4 5-4 9ZM10 22h4M12 18v-7m-2-2 2 2 2-2"/></svg>

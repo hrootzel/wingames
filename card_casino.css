@@ -1,0 +1,207 @@
+.casino {
+  --gold: #ffda83;
+  --line: #d5b67355;
+  --dark: #041d1bcc;
+  --light: #bbd9cd;
+}
+
+body.casino {
+  min-height: 100svh;
+  display: grid;
+  align-items: safe center;
+  background:
+    repeating-linear-gradient(41deg, #ffffff03 0 1px, transparent 1px 3px),
+    repeating-linear-gradient(-41deg, #00000006 0 1px, transparent 1px 3px),
+    radial-gradient(ellipse at 56% 38%, #147254, #074237 54%, #021c1c);
+}
+
+.casino #app {
+  width: min(96vw, 1380px);
+  max-width: none;
+  margin: 0 auto;
+  padding: clamp(12px, 3vh, 38px) 0;
+  background: none;
+  border: none;
+  box-shadow: none;
+}
+
+.casino button { touch-action: manipulation; }
+.casino button:active:not(:disabled) { transform: translateY(2px); }
+.casino :focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+.casino [hidden] { display: none !important; }
+
+.masthead, .brand, nav, .pay-heading, .actions button {
+  display: flex;
+  align-items: center;
+}
+
+.masthead {
+  justify-content: space-between;
+  padding: 0 6px 20px;
+  border-bottom: 3px double var(--line);
+}
+
+.brand { gap: 15px; }
+.chip {
+  display: grid;
+  place-items: center;
+  width: 62px;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(circle, #0b392d 55%, #e8c16c 56% 59%, transparent 60%),
+              repeating-conic-gradient(#ffe29b 0 15deg, #93632a 15deg 30deg);
+  color: var(--gold);
+  box-shadow: 0 3px 0 #754821, 0 6px 12px #0006;
+  font: 38px Georgia, serif;
+}
+
+.casino h1, #hand-name {
+  font: bold clamp(26px, 3vw, 42px)/1.1 Georgia, serif;
+  letter-spacing: .045em;
+  text-transform: uppercase;
+  color: #fff2cd;
+  text-shadow: 0 3px 3px #0006;
+}
+
+.variant, .meters, .pay-heading, .hold-label {
+  text-transform: uppercase;
+  font: bold 12px 'Segoe UI', sans-serif;
+  letter-spacing: .15em;
+}
+
+.variant { color: var(--gold); margin-top: 4px; }
+nav { gap: 9px; }
+nav button, #new-game {
+  color: #e4f1e9;
+  border: 1px solid #b4deca55;
+  background: #00191455;
+  box-shadow: none;
+}
+nav button {
+  width: 46px;
+  height: 46px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  font-size: 21px;
+}
+nav svg, #hint svg {
+  width: 21px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+#options { font: 25px 'Segoe UI Symbol', sans-serif; }
+nav button:hover, #new-game:hover { background: #ffffff16; }
+
+.casino-panel, .meters {
+  border: 1px solid var(--line);
+  background: var(--dark);
+  box-shadow: inset 0 2px 12px #0003, 0 6px 18px #00161133;
+  border-radius: 18px;
+}
+
+.meters {
+  grid-area: meters;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  padding: 14px 0;
+  text-align: center;
+  color: var(--light);
+}
+.meters div + div { border-left: 1px solid var(--line); }
+.meters strong {
+  display: block;
+  font: bold clamp(26px, 3vw, 40px)/1.05 'Consolas', monospace;
+  color: var(--gold);
+  text-shadow: 0 0 17px #ffc75244;
+  letter-spacing: .02em;
+  margin-top: 4px;
+}
+
+.spark {
+  pointer-events: none;
+  position: absolute;
+  width: 6px;
+  height: 10px;
+  background: #ffdb72;
+  z-index: 3;
+}
+.spark:nth-child(3n) { background: #fff7cf; }
+
+#deal, #hint {
+  font-size: 20px;
+  text-transform: uppercase;
+  letter-spacing: .08em;
+  border: 1px solid #ffffff55;
+}
+#deal {
+  background: linear-gradient(#ffe9a6, #f8b43c);
+  color: #362005;
+  box-shadow: 0 4px #a26119, 0 9px 18px #0004, inset 0 1px #fff7da;
+}
+#hint {
+  background: linear-gradient(#945ade, #6434af);
+  color: white;
+  box-shadow: 0 4px #412072, 0 9px 18px #0004;
+}
+#hint:disabled { opacity: .62; }
+#hint[aria-pressed=true] { outline: 2px dashed #e0beff; outline-offset: 3px; }
+#deal:hover, #hint:enabled:hover { filter: brightness(1.09); }
+footer {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-top: 24px;
+  color: var(--light);
+  font: 14px 'Segoe UI', sans-serif;
+}
+kbd {
+  padding: 2px 7px;
+  border: 1px solid #c6e7db55;
+  background: #0002;
+  border-radius: 5px;
+  margin: 0 8px 0 24px;
+}
+.instant *, .instant *::after { transition: none !important; animation: none !important; }
+
+.casino dialog {
+  width: min(425px, 95vw);
+  max-width: 95vw;
+  max-height: 94dvh;
+  padding: 22px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: #092c28;
+  color: #fff9e9;
+  box-shadow: 0 16px 50px #0007;
+  font: 15px/1.5 'Segoe UI', sans-serif;
+}
+.casino dialog::backdrop { background: #000f13b8; }
+.casino dialog h2 { margin: 0 0 14px; color: var(--gold); font-size: 21px; }
+.casino dialog form { display: flex; justify-content: flex-end; gap: 10px; margin-top: 18px; }
+.casino dialog form button, #options-close {
+  background: var(--gold);
+  color: #281c02;
+  min-height: 44px;
+}
+.casino .ms-modal-body label { color: white; min-height: 36px; }
+.casino .ms-modal-body select { background: #fff; color: #142827; }
+.casino .ms-modal-body input { width: 19px; height: 19px; }
+#results { display: grid; grid-template-columns: 1fr auto; gap: 8px; }
+#results dd { color: var(--gold); margin: 0; text-align: right; }
+
+@media (pointer: coarse), (max-width: 700px), (max-height: 690px) {
+  footer { display: none; }
+}
+@media (max-width: 700px) {
+  .masthead { padding: 0 0 12px; }
+  .chip { width: 39px; font-size: 24px; }
+  .brand { gap: 8px; }
+  .casino h1 { font-size: clamp(17px, 5vw, 26px); }
+  .variant { font-size: 10px; letter-spacing: .09em; }
+  nav { gap: 2px; }
+  nav button { background: none; border: none; width: 42px; height: 44px; }
+}
