@@ -6,18 +6,7 @@ import { BANK_VIDEO_POKER } from './card_sfx_banks.js';
 import { CardLayout } from './card_layout.js';
 import { createGameCardRenderer, SUITS } from './card_renderer.js';
 
-const BET = 5;
-const PAY_TABLE = [
-  { key: 'Royal Flush', label: 'ROYAL FLUSH', payouts: [250, 500, 750, 1000, 4000] },
-  { key: 'Straight Flush', label: 'STRAIGHT FLUSH', payouts: [50, 100, 150, 200, 250] },
-  { key: 'Four of a Kind', label: '4 OF A KIND', payouts: [25, 50, 75, 100, 125] },
-  { key: 'Full House', label: 'FULL HOUSE', payouts: [9, 18, 27, 36, 45] },
-  { key: 'Flush', label: 'FLUSH', payouts: [6, 12, 18, 24, 30] },
-  { key: 'Straight', label: 'STRAIGHT', payouts: [4, 8, 12, 16, 20] },
-  { key: 'Three of a Kind', label: '3 OF A KIND', payouts: [3, 6, 9, 12, 15] },
-  { key: 'Two Pair', label: '2 PAIR', payouts: [2, 4, 6, 8, 10] },
-  { key: 'Jacks or Better', label: 'JACKS OR BETTER', payouts: [1, 2, 3, 4, 5] },
-];
+import { BET, PAY_TABLE, evaluateHand, optimalHold } from './videopoker_engine.js';
 
 const BIG_WIN_HANDS = new Set(['Royal Flush', 'Straight Flush', 'Four of a Kind']);
 
@@ -30,6 +19,7 @@ const handOutcomeEl = document.getElementById('hand-outcome');
 const cardsEl = document.getElementById('cards');
 const paytableEl = document.getElementById('paytable');
 const dealBtn = document.getElementById('deal');
+const hintBtn = document.getElementById('hint');
 const newGameBtn = document.getElementById('new-game');
 
 const sfx = new SfxEngine({ master: 0.6 });
@@ -51,6 +41,8 @@ function initialState() {
     deck: [],
     hand: [null, null, null, null, null],
     hold: [false, false, false, false, false],
+    hintMask: null,
+    showHint: false,
     roundEnded: true,
     lastWin: 0,
     eval: { name: '', win: 0 },
@@ -91,79 +83,6 @@ function shuffle(deck) {
 function drawCard() {
   const card = state.deck.pop();
   return card || null;
-}
-
-function payoutFor(name) {
-  const row = PAY_TABLE.find((r) => r.key === name);
-  return row ? row.payouts[BET - 1] : 0;
-}
-
-function evaluateHand(cards) {
-  if (!cards || cards.some((c) => !c)) return { name: '', win: 0 };
-
-  const suits = cards.map((c) => c.suit);
-  const values = cards.map((c) => c.value);
-
-  const counts = new Map();
-  for (const v of values) counts.set(v, (counts.get(v) || 0) + 1);
-  const countValues = Array.from(counts.values()).sort((a, b) => b - a);
-
-  const isFlush = suits.every((s) => s === suits[0]);
-
-  const uniq = Array.from(new Set(values));
-  let isStraight = false;
-  let straightHigh = 0;
-  if (uniq.length === 5) {
-    const sortedLow = uniq.slice().sort((a, b) => a - b);
-    const isWheel = sortedLow[0] === 1 && sortedLow[1] === 2 && sortedLow[2] === 3 && sortedLow[3] === 4 && sortedLow[4] === 5;
-    if (isWheel) {
-      isStraight = true;
-      straightHigh = 5;
-    } else {
-      const sortedHigh = uniq
-        .slice()
-        .map((v) => (v === 1 ? 14 : v))
-        .sort((a, b) => a - b);
-      const consecutive = sortedHigh.every((v, i) => i === 0 || v === sortedHigh[i - 1] + 1);
-      if (consecutive) {
-        isStraight = true;
-        straightHigh = sortedHigh[4];
-      }
-    }
-  }
-
-  if (isFlush && isStraight && straightHigh === 14 && values.includes(10)) {
-    return { name: 'Royal Flush', win: payoutFor('Royal Flush') };
-  }
-  if (isFlush && isStraight) {
-    return { name: 'Straight Flush', win: payoutFor('Straight Flush') };
-  }
-  if (countValues[0] === 4) {
-    return { name: 'Four of a Kind', win: payoutFor('Four of a Kind') };
-  }
-  if (countValues[0] === 3 && countValues[1] === 2) {
-    return { name: 'Full House', win: payoutFor('Full House') };
-  }
-  if (isFlush) {
-    return { name: 'Flush', win: payoutFor('Flush') };
-  }
-  if (isStraight) {
-    return { name: 'Straight', win: payoutFor('Straight') };
-  }
-  if (countValues[0] === 3) {
-    return { name: 'Three of a Kind', win: payoutFor('Three of a Kind') };
-  }
-  if (countValues[0] === 2 && countValues[1] === 2) {
-    return { name: 'Two Pair', win: payoutFor('Two Pair') };
-  }
-  if (countValues[0] === 2) {
-    const pairValue = Array.from(counts.entries()).find(([, c]) => c === 2)?.[0] ?? 0;
-    if (pairValue === 1 || pairValue >= 11) {
-      return { name: 'Jacks or Better', win: payoutFor('Jacks or Better') };
-    }
-  }
-
-  return { name: '', win: 0 };
 }
 
 function buildPaytable() {
@@ -231,6 +150,8 @@ function drawReplacements() {
       state.hand[i] = drawCard();
     }
   }
+  state.showHint = false;
+  state.hintMask = null;
   state.roundEnded = true;
   state.eval = evaluateHand(state.hand);
   state.lastWin = state.eval.win;
@@ -265,6 +186,7 @@ function renderCards() {
     wrap.className = 'vp-card-wrap';
     wrap.dataset.index = String(i);
     if (!state.roundEnded) wrap.classList.add('holdable');
+    if (state.showHint && (state.hintMask & (1 << i))) wrap.classList.add('hinted');
     if (state.hold[i]) wrap.classList.add('held');
 
     const card = state.hand[i] || { faceUp: false };
@@ -310,7 +232,13 @@ function render() {
   creditsEl.textContent = String(state.credits);
   betEl.textContent = String(BET);
   winEl.textContent = String(state.lastWin);
+  hintBtn.disabled = state.roundEnded;
+  hintBtn.setAttribute('aria-pressed', String(state.showHint));
   statusEl.textContent = state.message;
+  if (state.showHint) {
+    const positions = state.hand.flatMap((_, i) => state.hintMask & (1 << i) ? [i + 1] : []);
+    statusEl.textContent = positions.length ? 'Hint: Hold ' + positions.join(', ') + '.' : 'Hint: Discard all five cards.';
+  }
 
   dealBtn.textContent = state.roundEnded ? 'Deal' : 'Draw';
 
@@ -342,6 +270,12 @@ function attachEvents() {
     render();
   });
 
+  hintBtn.addEventListener('click', () => {
+    state.hintMask ??= optimalHold(state.hand, state.deck);
+    state.showHint = !state.showHint;
+    render();
+  });
+
   newGameBtn.addEventListener('click', () => {
     state = initialState();
     render();
@@ -358,7 +292,8 @@ function attachEvents() {
 
   document.addEventListener('keydown', (ev) => {
     if (ev.repeat) return;
-    if (isInteractiveTarget(ev.target)) return;
+    const gameButton = ev.target === hintBtn || ev.target === dealBtn;
+    if (isInteractiveTarget(ev.target) && !gameButton) return;
 
     const holdIndex = getHoldIndexFromKey(ev);
     if (holdIndex !== -1) {
@@ -369,6 +304,7 @@ function attachEvents() {
       return;
     }
 
+    if (gameButton) return;
     if (ev.key === ' ' || ev.key === 'Spacebar' || ev.key === 'Enter') {
       ev.preventDefault();
       if (state.roundEnded) {

@@ -19,7 +19,7 @@
 
     <div class="hud">
       <div class="status-row">
-        <span id="status">Click Deal to start.</span>
+        <span id="status" role="status">Click Deal to start.</span>
       </div>
     </div>
 
@@ -50,6 +50,7 @@
             </div>
             <div class="control-group vp-controls">
               <button id="deal">Deal</button>
+              <button id="hint" aria-pressed="false" disabled>Hint</button>
               <button id="new-game">New Game</button>
             </div>
           </div>
@@ -59,6 +60,7 @@
 
     <p class="tips">
       Click Deal to receive 5 cards. Tap cards or press 1-5 to hold, then click Draw or press Space/Enter to replace the rest.
+      Toggle Hint to see suggested holds in dashed purple. Only cards marked HOLD are kept.
       Payouts use the 9-6 Jacks or Better pay table for a fixed 5-coin bet.
     </p>
   </div>
