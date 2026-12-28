@@ -127,6 +127,29 @@
   --deck-edge: #102d65;
 }
 
+[data-deck="masques"] {
+  --deck-edge: #391658;
+  --deck-back: repeating-linear-gradient(35deg, #e9caff66 0 1px, transparent 1px 9px),
+    repeating-linear-gradient(-35deg, #e9caff66 0 1px, transparent 1px 9px), #632e91;
+}
+
+.card[data-deck="masques"]:not(.face-down) {
+  background-color: #fff8e5;
+  color: #201a26;
+}
+
+.card[data-deck="masques"].red { color: #c72436; }
+
+/* Leave room for the shared corners even at their minimum font size. */
+.card[data-deck="masques"] .face-label {
+  width: 100%;
+  height: min(80%, calc(96% - 20px));
+}
+
+.card[data-deck="masques"] .face-label svg {
+  height: 100%;
+}
+
 [data-deck="geometric"], [data-deck="classic"] {
   --deck-back: repeating-linear-gradient(45deg, #fff2 0 1px, transparent 1px 6px),
     repeating-linear-gradient(-45deg, #fff2 0 1px, transparent 1px 6px), var(--deck-color);
