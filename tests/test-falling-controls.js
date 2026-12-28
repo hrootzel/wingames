@@ -3,20 +3,35 @@ import { test, expect } from '@playwright/test';
 test.use({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } });
 
 for (const name of ['blocks', 'plop_plop', 'puzzle_puncher', 'pill_popper']) {
-  test(name + ' keeps touch previews large and at the upper right', async ({ page }) => {
+  test(name + ' uses spare width for previews beside a full-height board', async ({ page }) => {
     if (name === 'blocks') {
       await page.addInitScript(() => localStorage.setItem('blocks.showPreview', 'true'));
     }
     await page.goto('/' + name + '.html');
     const previews = page.locator('.pair-next canvas');
     await expect(previews).toHaveCount(name === 'puzzle_puncher' ? 2 : 1);
-    for (const [width, height] of [[320, 568], [390, 844], [800, 1100], [844, 390]]) {
+    const canvas = page.locator('.pair-play canvas');
+    for (const [width, height, side] of [[320, 568, false], [800, 1100, true],
+      [844, 390, true], [390, 844, false]]) {
       await page.setViewportSize({ width, height });
+      // Let the resize observer settle after rotating between two sidebar layouts.
+      await expect(async () => {
+        const board = await canvas.boundingBox();
+        const panel = await page.locator('.pair-next').boundingBox();
+        if (side) {
+          expect(board.height).toBeGreaterThan(height * .95);
+          const gap = panel.x - board.x - board.width;
+          expect(gap).toBeGreaterThanOrEqual(0);
+          expect(gap).toBeLessThan(16);
+          expect(panel.y + panel.height / 2).toBeLessThan(height * .4);
+        } else {
+          expect(panel.y + panel.height).toBeLessThanOrEqual(board.y);
+        }
+      }).toPass({ timeout: 2000 });
       for (const preview of await previews.all()) {
         await expect(preview).toBeInViewport({ ratio: 0.99 });
         const box = await preview.boundingBox();
-        expect(box.x).toBeGreaterThan(width / 2);
-        expect(box.y).toBeLessThan(height * 0.1);
+        if (!side) expect(box.x).toBeGreaterThan(width / 2);
         expect(Math.max(box.width, box.height)).toBeGreaterThanOrEqual(width === 320 ? 75 : 95);
       }
     }
@@ -43,7 +58,7 @@ for (const name of ['plop_plop', 'puzzle_puncher', 'pill_popper']) {
     const state = () => page.evaluate(() => {
       const { game, canvas, view } = window.pairTest;
       const piece = game.active;
-      const rawCell = view.cellSize * canvas.getBoundingClientRect().width / canvas.width;
+      const rawCell = view.cellSize * canvas.getBoundingClientRect().height / canvas.height;
       return {
         col: piece?.axisCol ?? piece?.pivotCol ?? piece?.aCol,
         orient: piece?.orient,

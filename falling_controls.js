@@ -185,7 +185,8 @@ export function initFallingControls({
 
   function getStride() {
     const rect = canvas.getBoundingClientRect();
-    const raw = rect.width > 0 && canvas.width > 0 ? cellSize() * rect.width / canvas.width : 28;
+    // Touch layouts may crop the empty horizontal margins with object-fit.
+    const raw = rect.height > 0 && canvas.height > 0 ? cellSize() * rect.height / canvas.height : 28;
     return Math.max(22, Math.min(42, raw));
   }
 
@@ -462,9 +463,34 @@ export function initFallingControls({
       target.append(node);
     }
   }
+  let available;
   function resize() {
-    pad.style.setProperty('--pair-width', (100 * canvas.width / canvas.height) + 'cqh');
+    if (!available || pad.hidden) return;
+    const { width, height } = available;
+    // Keep a little room for board outlines. Blocks draws to the canvas edges.
+    const visibleWidth = view?.boardWidth
+      ? Math.min(canvas.width, view.boardWidth + cellSize() * 0.4)
+      : canvas.width;
+    const ratio = visibleWidth / canvas.height;
+    pad.style.setProperty('--pair-ratio', ratio);
+
+    // A header costs at least a button row and the hint below the board.
+    // Keep it on narrow screens where a sidebar would cost more play area.
+    const gap = 10;
+    const minSidebar = 136;
+    const boardWidth = Math.min(height * ratio, width - minSidebar - gap);
+    const side = boardWidth >= (height - 72) * ratio && height >= 280;
+    pad.classList.toggle('pair-side', side);
+    if (side) {
+      pad.style.setProperty('--board-width', boardWidth + 'px');
+      const sidebar = Math.min(width - boardWidth - gap, Math.max(156, height * .32), 210);
+      pad.style.setProperty('--side-width', sidebar + 'px');
+    }
   }
+  new ResizeObserver(([entry]) => {
+    available = entry.contentRect;
+    resize();
+  }).observe(pad);
 
   function layout() {
     clear();
