@@ -120,6 +120,7 @@ const settingsApply = document.getElementById('settings-apply');
 const settingsCancel = document.getElementById('settings-cancel');
 const speedSelect = document.getElementById('speed');
 const startStageInput = document.getElementById('start-stage');
+const touchModeSelect = document.getElementById('touch-mode');
 const newBtn = document.getElementById('new-game');
 const pauseBtn = document.getElementById('pause');
 
@@ -189,6 +190,7 @@ function syncSettingsUI(next) {
     startStageInput.max = String(MAX_START_STAGE + 1);
     startStageInput.value = String(next.startStage + 1);
   }
+  if (touchModeSelect) touchModeSelect.value = controls.getTouchMode();
 }
 
 function applySettingsFromUI() {
@@ -198,10 +200,12 @@ function applySettingsFromUI() {
     speed: speedSelect.value,
     startStage: startStageIndex,
   });
+  const gameChanged = next.speed !== settings.speed || next.startStage !== settings.startStage;
+  if (touchModeSelect) controls.setTouchMode(touchModeSelect.value);
   settings = next;
   saveSettings(settings);
   syncSettingsUI(settings);
-  newGame();
+  if (gameChanged) newGame();
   return true;
 }
 

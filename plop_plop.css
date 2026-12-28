@@ -1,15 +1,41 @@
 .plopplop {
-  --plop-panel: rgba(0, 0, 0, 0.2);
-  --plop-border: rgba(255, 255, 255, 0.12);
-  --plop-glow: rgba(34, 197, 94, 0.35);
+  --accent: #90fbe2;
+  --plop-panel: #08092552;
+  --plop-border: #ffffff32;
+  --aurora: linear-gradient(155deg, #232050, #43357c);
+  background: radial-gradient(ellipse at top, #302960, #100f2d 82%) fixed;
+  font-family: "Segoe UI", sans-serif;
+  color: #f9f7ff;
+}
+
+.plopplop #app {
+  width: 760px;
+  background: var(--aurora);
+  border-radius: 22px;
+}
+
+.plopplop h1 {
+  font: 900 34px "Arial Black", sans-serif;
+  letter-spacing: -1px;
+}
+
+.plopplop h1 span, .plopplop #chain {
+  color: var(--accent);
+}
+
+.plopplop .subtitle, .plopplop .tips, .plopplop .hud {
+  color: #d6d3fb;
+  font-size: 14px;
 }
 
 .plopplop .plop-board {
-  padding: 16px;
+  border: 0;
+  background: transparent;
+  padding: 0;
 }
 
 .plopplop .plop-wrap {
-  --gs-hud-width: 250px;
+  --gs-hud-width: 224px;
   --gs-snap-col-min: 120px;
 }
 
@@ -17,11 +43,8 @@
   display: flex;
   justify-content: center;
   align-items: center;
-  padding: 12px;
-  background: var(--plop-panel);
-  border-radius: 12px;
-  border: 1px solid var(--plop-border);
-  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.35);
+  border-radius: 16px;
+  background: radial-gradient(ellipse, #100f2d55, transparent 75%);
 }
 
 .plopplop .plop-surface {
@@ -32,11 +55,8 @@
 }
 
 .plopplop #plop-canvas {
-  border-radius: 12px;
-  border: 1px solid rgba(0, 0, 0, 0.6);
-  box-shadow: 0 0 18px rgba(0, 0, 0, 0.35), 0 0 24px var(--plop-glow);
-  background: #10191b;
-  animation: plopBoardGlow 4.2s ease-in-out infinite;
+  border: none;
+  background: transparent;
 }
 
 .plopplop .plop-panel {
@@ -62,17 +82,45 @@
 .plopplop .preview-canvas {
   display: block;
   margin: 0 auto;
-  border-radius: 8px;
-  background: rgba(3, 9, 12, 0.5);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  width: 88px;
-  max-width: 88px;
+  width: min(124px, 100%);
   height: auto;
-  aspect-ratio: 120 / 150;
+  aspect-ratio: 248 / 220;
 }
 
 .plopplop .plop-stats {
   text-align: left;
+  font-variant-numeric: tabular-nums;
+}
+
+.plopplop .panel-box .plop-stats div {
+  display: flex;
+  justify-content: space-between;
+  color: #bab8ec;
+}
+
+.plopplop .panel-box .plop-stats span {
+  color: #f9f7ff;
+}
+
+.plopplop .panel-box #score {
+  font-size: 28px;
+  font-weight: 800;
+  line-height: 1.1;
+  margin-bottom: 8px;
+}
+
+.plopplop .panel-box .score-label {
+  display: none;
+}
+
+.plopplop .plop-controls button, .plopplop #settings-apply {
+  color: #100f2d;
+  background: var(--accent);
+}
+
+.plopplop .plop-controls #pause {
+  color: #f9f7ff;
+  background: #ffffff1f;
 }
 
 .plopplop .key-hints {
@@ -91,7 +139,7 @@
   background: rgba(0, 0, 0, 0.35);
   border: 1px solid rgba(255, 255, 255, 0.12);
   font-weight: 700;
-  color: #a7f3d0;
+  color: #90fbe2;
   text-align: center;
   margin-right: 6px;
 }
@@ -136,7 +184,7 @@
 }
 
 .plopplop .ms-modal-card {
-  background: #0f172a;
+  background: #232050;
   color: #e2e8f0;
   border-radius: 14px;
   border: 1px solid rgba(148, 163, 184, 0.4);
@@ -188,16 +236,17 @@
   box-shadow: none;
 }
 
-@keyframes plopBoardGlow {
-  0%, 100% {
-    box-shadow: 0 0 18px rgba(0, 0, 0, 0.35), 0 0 22px var(--plop-glow);
-  }
-  50% {
-    box-shadow:
-      0 0 24px rgba(0, 0, 0, 0.45),
-      0 0 32px var(--plop-glow),
-      0 0 16px rgba(56, 189, 248, 0.34);
-  }
+body.plopplop .pair-touch {
+  --accent: #90fbe2;
+  background: var(--aurora);
+}
+
+.plopplop .pair-touch button {
+  background: linear-gradient(#474079, #282457);
+}
+
+.plopplop .pair-touch .pair-next .preview-canvas {
+  width: clamp(54px, 17vw, 90px);
 }
 
 @media (max-width: 900px) {

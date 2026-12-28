@@ -313,8 +313,3 @@
 .blocks-game .pair-next:has(#preview-canvas[hidden]) { display: none; }
 .blocks-game .ms-field, .blocks-game .ms-field input { min-width: 0; }
 .blocks-game .ms-field input { width: 100%; }
-@media (orientation: landscape) {
-  .blocks-game .pair-touch {
-    grid-template-columns: 1fr min(55vw, calc(100vw - 340px)) 1fr;
-  }
-}

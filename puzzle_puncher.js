@@ -84,6 +84,12 @@ const levelEl = document.getElementById('level');
 const piecesEl = document.getElementById('pieces');
 const pressureEl = document.getElementById('pressure');
 const statusEl = document.getElementById('status');
+const settingsToggle = document.getElementById('settings-toggle');
+const settingsModal = document.getElementById('settings-modal');
+const settingsClose = document.getElementById('settings-close');
+const settingsApply = document.getElementById('settings-apply');
+const settingsCancel = document.getElementById('settings-cancel');
+const touchModeSelect = document.getElementById('touch-mode');
 const newBtn = document.getElementById('new-game');
 const pauseBtn = document.getElementById('pause');
 
@@ -1165,7 +1171,7 @@ function stepGame(dt) {
     game.input.clearPressed();
     return;
   }
-  if (game.paused) {
+  if (game.paused || isSettingsOpen()) {
     game.input.clearPressed();
     return;
   }
@@ -1605,8 +1611,34 @@ function loop() {
   requestAnimationFrame(frame);
 }
 
+function isSettingsOpen() {
+  return settingsModal && !settingsModal.classList.contains('hidden');
+}
+
+function syncSettingsUI() {
+  if (touchModeSelect) touchModeSelect.value = controls.getTouchMode();
+}
+
+function applySettingsFromUI() {
+  if (touchModeSelect) controls.setTouchMode(touchModeSelect.value);
+  syncSettingsUI();
+}
+
+function openSettings() {
+  controls.clear();
+  syncSettingsUI();
+  settingsModal.classList.remove('hidden');
+  settingsToggle.setAttribute('aria-expanded', 'true');
+}
+
+function closeSettings() {
+  settingsModal.classList.add('hidden');
+  settingsToggle.setAttribute('aria-expanded', 'false');
+}
+
 const controls = initFallingControls({
   canvas, game, view, GameState, togglePause, newGame, unlockAudio,
+  isSettingsOpen,
   clockwise: 'rotateCW',
   counterclockwise: 'rotateCCW',
   move(dc) {
@@ -1621,9 +1653,26 @@ const controls = initFallingControls({
 
 newBtn.addEventListener('click', () => newGame());
 pauseBtn.addEventListener('click', () => togglePause());
+settingsToggle.addEventListener('click', () => openSettings());
+settingsClose.addEventListener('click', () => closeSettings());
+settingsCancel.addEventListener('click', () => closeSettings());
+settingsModal.addEventListener('click', (ev) => {
+  if (ev.target === settingsModal) closeSettings();
+});
+settingsApply.addEventListener('click', () => {
+  applySettingsFromUI();
+  closeSettings();
+});
+document.addEventListener('keydown', (ev) => {
+  if (ev.key === 'Escape' && isSettingsOpen()) {
+    closeSettings();
+    ev.preventDefault();
+  }
+});
 document.addEventListener('pointerdown', unlockAudio, { once: true });
 
 setupView();
+syncSettingsUI();
 initGameShell({
   shellEl: '.puzzle-wrap',
   surfaceEl: '#puzzle-surface',

@@ -27,12 +27,8 @@ const COLORS_5 = ['R', 'G', 'B', 'Y', 'P'];
 // Nuisance/garbage blob color (gray)
 const GARBAGE_COLOR = 'X';
 const PALETTE = {
-  R: { base: '#ef4444', light: '#fecaca', dark: '#b91c1c' },
-  G: { base: '#22c55e', light: '#bbf7d0', dark: '#15803d' },
-  B: { base: '#3b82f6', light: '#bfdbfe', dark: '#1d4ed8' },
-  Y: { base: '#facc15', light: '#fef3c7', dark: '#d97706' },
-  P: { base: '#a855f7', light: '#e9d5ff', dark: '#7e22ce' },
-  X: { base: '#6b7280', light: '#d1d5db', dark: '#374151' }, // Garbage blob
+  R: '#ff5479', G: '#39e7af', B: '#53baff',
+  Y: '#ffce43', P: '#b67bff', X: '#a7b1d0',
 };
 
 // Chain 1 has power 0, chain 2 = 8, then doubles/increases per arcade formula
@@ -68,14 +64,16 @@ const settingsClose = document.getElementById('settings-close');
 const settingsApply = document.getElementById('settings-apply');
 const settingsCancel = document.getElementById('settings-cancel');
 const ghostPreviewToggle = document.getElementById('ghost-preview-toggle');
+const touchModeSelect = document.getElementById('touch-mode');
 const newBtn = document.getElementById('new-game');
 const pauseBtn = document.getElementById('pause');
 
 const sfx = new SfxEngine({ master: 0.6 });
 let audioUnlocked = false;
 
+// Draw at twice the logical resolution while preserving the canvas-to-cell ratio.
 const view = {
-  cellSize: 38,
+  cellSize: 76,
   boardLeft: 0,
   boardTop: 0,
   boardWidth: 0,
@@ -89,8 +87,6 @@ const view = {
   staticDirty: true,
 };
 
-const BRIDGE_PINCH = 0.62;
-const BRIDGE_STEPS = 8;
 const STORAGE = {
   ghostPreview: 'plop_plop.ghostPreview',
 };
@@ -108,7 +104,7 @@ const hudCache = {
 };
 
 const game = makeGame();
-const { drawPlop: drawPlop, drawBridge } = createPlopPlopSprite(PALETTE, BRIDGE_PINCH, BRIDGE_STEPS);
+const { drawPlop, drawBridge } = createPlopPlopSprite(PALETTE);
 let settings = loadSettings();
 
 function makeRng(seed) {
@@ -145,12 +141,14 @@ function saveSettings(next) {
 
 function syncSettingsUI(next) {
   if (ghostPreviewToggle) ghostPreviewToggle.checked = next.ghostPreview;
+  if (touchModeSelect) touchModeSelect.value = controls.getTouchMode();
 }
 
 function applySettingsFromUI() {
   const next = sanitizeSettings({
     ghostPreview: !!ghostPreviewToggle.checked,
   });
+  if (touchModeSelect) controls.setTouchMode(touchModeSelect.value);
   settings = next;
   saveSettings(settings);
   syncSettingsUI(settings);
@@ -287,8 +285,8 @@ function updateFx(dt) {
       fx.particles.pop();
       continue;
     }
-    p.x += p.vx * (dt / 1000);
-    p.y += p.vy * (dt / 1000);
+    p.x += p.vx * (dt / 500);
+    p.y += p.vy * (dt / 500);
     p.vy += 210 * (dt / 1000);
     p.vx *= 0.992;
   }
@@ -903,16 +901,11 @@ function setupView() {
   view.boardTop = Math.floor((canvas.height - view.boardHeight) / 2);
 
   const bg = ctx.createLinearGradient(view.boardLeft, view.boardTop, view.boardLeft, view.boardTop + view.boardHeight);
-  bg.addColorStop(0, '#153141');
-  bg.addColorStop(0.56, '#102635');
-  bg.addColorStop(1, '#0a1623');
+  bg.addColorStop(0, '#100f2d');
+  bg.addColorStop(0.56, '#191741');
+  bg.addColorStop(1, '#221e50');
   view.bgGrad = bg;
 
-  const sheen = ctx.createLinearGradient(view.boardLeft, view.boardTop, view.boardLeft, view.boardTop + view.boardHeight);
-  sheen.addColorStop(0, 'rgba(255,255,255,0.12)');
-  sheen.addColorStop(0.5, 'rgba(255,255,255,0)');
-  sheen.addColorStop(1, 'rgba(255,255,255,0.04)');
-  view.sheenGrad = sheen;
 
   view.colX = Array.from({ length: W }, (_, c) => view.boardLeft + c * view.cellSize);
   view.colCenterX = Array.from({ length: W }, (_, c) => view.colX[c] + view.cellSize / 2);
@@ -953,42 +946,34 @@ function rebuildStaticBoardLayer() {
   const sctx = view.staticCtx;
   sctx.clearRect(0, 0, view.staticLayer.width, view.staticLayer.height);
 
-  roundRect(sctx, view.boardLeft, view.boardTop, view.boardWidth, view.boardHeight, 16);
+  roundRect(sctx, view.boardLeft, view.boardTop, view.boardWidth, view.boardHeight, 32);
   sctx.fillStyle = view.bgGrad;
   sctx.fill();
 
-  roundRect(sctx, view.boardLeft, view.boardTop, view.boardWidth, view.boardHeight, 16);
-  sctx.fillStyle = view.sheenGrad;
-  sctx.fill();
-
-  sctx.strokeStyle = 'rgba(255, 255, 255, 0.11)';
-  sctx.lineWidth = 2;
-  roundRect(sctx, view.boardLeft, view.boardTop, view.boardWidth, view.boardHeight, 16);
-  sctx.stroke();
-
-  sctx.strokeStyle = 'rgba(255, 255, 255, 0.05)';
-  sctx.lineWidth = 1;
-  for (let c = 1; c < W; c++) {
-    const x = view.boardLeft + c * view.cellSize;
-    sctx.beginPath();
-    sctx.moveTo(x, view.boardTop);
-    sctx.lineTo(x, view.boardTop + view.boardHeight);
-    sctx.stroke();
-  }
-  for (let r = 1; r < H; r++) {
-    const y = view.boardTop + r * view.cellSize;
-    sctx.beginPath();
-    sctx.moveTo(view.boardLeft, y);
-    sctx.lineTo(view.boardLeft + view.boardWidth, y);
-    sctx.stroke();
-  }
-
   sctx.save();
-  sctx.globalAlpha = 0.25;
-  sctx.fillStyle = '#070d14';
+  sctx.clip();
+  sctx.fillStyle = '#ffffff04';
+  for (let c = 0; c < W; c += 2) {
+    sctx.fillRect(view.colX[c], view.boardTop, view.cellSize, view.boardHeight);
+  }
+  sctx.fillStyle = '#ffffff28';
+  for (let c = 1; c < W; c++) {
+    for (let r = 1; r < H; r++) {
+      sctx.beginPath();
+      sctx.arc(view.colX[c], view.rowY[r - 1], 2.2, 0, Math.PI * 2);
+      sctx.fill();
+    }
+  }
   const hiddenHeight = (H - VISIBLE_H) * view.cellSize;
+  sctx.fillStyle = '#00000033';
   sctx.fillRect(view.boardLeft, view.boardTop, view.boardWidth, hiddenHeight);
+  sctx.fillStyle = '#ffffff25';
+  sctx.fillRect(view.boardLeft, view.boardTop + hiddenHeight, view.boardWidth, 2);
   sctx.restore();
+  roundRect(sctx, view.boardLeft, view.boardTop, view.boardWidth, view.boardHeight, 32);
+  sctx.strokeStyle = '#ffffff32';
+  sctx.lineWidth = 3;
+  sctx.stroke();
 
   view.staticDirty = false;
 }
@@ -1010,20 +995,22 @@ function getGhostDropRows(pair) {
   return cells.map((cell) => ({ ...cell, row: cell.row - drop }));
 }
 
+const sparkle = new Path2D('M0 -1 Q.1 -.1 1 0 Q.1 .1 0 1 Q-.1 .1 -1 0 Q-.1 -.1 0 -1');
+
 function drawEffects() {
   const pulse = game.fx.pulse;
   if (pulse > 0) {
-    const spread = 18 + pulse * 18;
+    const spread = 36 + pulse * 36;
     const glow = ctx.createRadialGradient(
       view.boardLeft + view.boardWidth / 2,
       view.boardTop + view.boardHeight / 2,
-      22,
+      44,
       view.boardLeft + view.boardWidth / 2,
       view.boardTop + view.boardHeight / 2,
       view.boardWidth * 0.68 + spread
     );
-    glow.addColorStop(0, `rgba(254, 240, 138, ${0.2 * pulse})`);
-    glow.addColorStop(1, 'rgba(254, 240, 138, 0)');
+    glow.addColorStop(0, `rgba(144, 251, 226, ${0.2 * pulse})`);
+    glow.addColorStop(1, 'rgba(144, 251, 226, 0)');
     ctx.fillStyle = glow;
     ctx.fillRect(view.boardLeft, view.boardTop, view.boardWidth, view.boardHeight);
   }
@@ -1059,9 +1046,10 @@ function drawEffects() {
     ctx.save();
     ctx.globalAlpha = t;
     ctx.fillStyle = `hsl(${p.hue} 90% 66%)`;
-    ctx.beginPath();
-    ctx.arc(p.x, p.y, p.size * (0.45 + t * 0.55), 0, Math.PI * 2);
-    ctx.fill();
+    ctx.translate(p.x, p.y);
+    const radius = p.size * (1 + t);
+    ctx.scale(radius, radius);
+    ctx.fill(sparkle);
     ctx.restore();
   }
 
@@ -1073,10 +1061,10 @@ function drawEffects() {
     ctx.globalAlpha = Math.max(0, alpha);
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.lineWidth = 6;
+    ctx.lineWidth = 12;
     ctx.strokeStyle = 'rgba(3, 8, 20, 0.78)';
-    ctx.fillStyle = '#fef08a';
-    ctx.font = '900 31px Trebuchet MS, Segoe UI, sans-serif';
+    ctx.fillStyle = '#90fbe2';
+    ctx.font = '900 62px Trebuchet MS, Segoe UI, sans-serif';
     ctx.strokeText(b.text, view.boardLeft + view.boardWidth / 2, y);
     ctx.fillText(b.text, view.boardLeft + view.boardWidth / 2, y);
     ctx.restore();
@@ -1090,11 +1078,11 @@ function drawEffects() {
     ctx.globalAlpha = alpha;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.font = '700 16px Trebuchet MS, Segoe UI, sans-serif';
-    ctx.lineWidth = 3;
+    ctx.font = '700 32px Trebuchet MS, Segoe UI, sans-serif';
+    ctx.lineWidth = 6;
     ctx.strokeStyle = 'rgba(3, 8, 20, 0.7)';
-    ctx.fillStyle = '#fef9c3';
-    const py = sp.y - t * 40;
+    ctx.fillStyle = '#f9f7ff';
+    const py = sp.y - t * 80;
     ctx.strokeText(sp.text, sp.x, py);
     ctx.fillText(sp.text, sp.x, py);
     ctx.restore();
@@ -1106,31 +1094,34 @@ function drawBoard(alpha) {
   const shakeX = (game.rng.next() * 2 - 1) * game.fx.shake;
   const shakeY = (game.rng.next() * 2 - 1) * game.fx.shake * 0.72;
   ctx.save();
-  ctx.translate(shakeX, shakeY);
+  ctx.translate(shakeX * 2, shakeY * 2);
 
   if (view.staticDirty) rebuildStaticBoardLayer();
   if (view.staticLayer) {
     ctx.drawImage(view.staticLayer, 0, 0);
   }
 
-  const spawnPulse = 0.11 + 0.08 * Math.sin(game.fx.phase * 2.2);
+  const spawnX = view.colCenterX[SPAWN_COL];
+  const spawnY = view.boardTop + view.cellSize / 2;
   ctx.save();
-  ctx.fillStyle = `rgba(134, 239, 172, ${spawnPulse})`;
-  ctx.fillRect(
-    view.boardLeft + SPAWN_COL * view.cellSize,
-    view.boardTop,
-    view.cellSize,
-    view.cellSize
-  );
+  ctx.globalAlpha = 0.8 + 0.2 * Math.sin(game.fx.phase * 2.2);
+  ctx.strokeStyle = '#90fbe2';
+  ctx.lineWidth = 5;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(spawnX - 12, spawnY - 4);
+  ctx.lineTo(spawnX, spawnY + 4);
+  ctx.lineTo(spawnX + 12, spawnY - 4);
+  ctx.stroke();
   ctx.restore();
 
   // X marker on kill cell (row VISIBLE_H, col SPAWN_COL)
   const killX = cellToX(SPAWN_COL) + view.cellSize / 2;
   const killY = cellToY(VISIBLE_H) + view.cellSize / 2;
   ctx.save();
-  ctx.globalAlpha = 0.3 + 0.1 * Math.sin(game.fx.phase * 3);
-  ctx.strokeStyle = '#ef4444';
-  ctx.lineWidth = 2.5;
+  ctx.globalAlpha = 0.85 + 0.1 * Math.sin(game.fx.phase * 3);
+  ctx.strokeStyle = '#ff7995';
+  ctx.lineWidth = 5;
   const km = view.cellSize * 0.22;
   ctx.beginPath();
   ctx.moveTo(killX - km, killY - km);
@@ -1206,8 +1197,8 @@ function drawBoard(alpha) {
       const a = ghostCells[0];
       const b = ghostCells[1];
       ctx.save();
-      ctx.globalAlpha = 0.22;
       if (a.puyo.color === b.puyo.color) {
+        ctx.globalAlpha = 0.22;
         drawBridge(
           ctx,
           cellToX(a.col) + view.cellSize / 2,
@@ -1219,13 +1210,12 @@ function drawBoard(alpha) {
           { phase: game.fx.phase, seed: a.row * W + a.col }
         );
       }
+      ctx.globalAlpha = 1;
       drawPlop(ctx, cellToX(a.col), cellToY(a.row), view.cellSize, a.puyo.color, {
-        phase: game.fx.phase,
-        seed: a.row * W + a.col + 0.4,
+        ghost: true,
       });
       drawPlop(ctx, cellToX(b.col), cellToY(b.row), view.cellSize, b.puyo.color, {
-        phase: game.fx.phase,
-        seed: b.row * W + b.col + 0.4,
+        ghost: true,
       });
       ctx.restore();
     }
@@ -1261,7 +1251,7 @@ function drawBoard(alpha) {
     ctx.fillRect(view.boardLeft, view.boardTop, view.boardWidth, view.boardHeight);
     ctx.globalAlpha = 1;
     ctx.fillStyle = '#f8fafc';
-    ctx.font = '700 20px Trebuchet MS, Segoe UI, sans-serif';
+    ctx.font = '700 40px Trebuchet MS, Segoe UI, sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText('Paused', view.boardLeft + view.boardWidth / 2, view.boardTop + view.boardHeight / 2);
@@ -1288,7 +1278,7 @@ function drawBoard(alpha) {
     ctx.save();
     ctx.globalAlpha = Math.min(1, progress * 2);
     ctx.fillStyle = '#f8fafc';
-    ctx.font = '700 20px Trebuchet MS, Segoe UI, sans-serif';
+    ctx.font = '700 40px Trebuchet MS, Segoe UI, sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText('Game Over', view.boardLeft + view.boardWidth / 2, view.boardTop + view.boardHeight / 2);
@@ -1302,35 +1292,24 @@ function drawNextPair() {
   nextCtx.clearRect(0, 0, nextCanvas.width, nextCanvas.height);
   if (!game.nextSpec) return;
 
-  // Draw next-1 (large, centered top)
-  const size = 30;
-  const bob = Math.sin(game.fx.phase * 2.4) * 2.4;
-  const x1 = nextCanvas.width / 2 - size / 2;
-  const y1 = 38 + bob;
   nextCtx.save();
-  if (game.nextSpec.childColor === game.nextSpec.axisColor) {
-    drawBridge(nextCtx, x1 + size / 2, y1 - size / 2, x1 + size / 2, y1 + size / 2,
-      game.nextSpec.axisColor, size, { phase: game.fx.phase, seed: game.pieceIndex * 0.27 + 0.2 });
-  }
-  drawPlop(nextCtx, x1, y1 - size, size, game.nextSpec.childColor, { phase: game.fx.phase, seed: game.pieceIndex + 2.2 });
-  drawPlop(nextCtx, x1, y1, size, game.nextSpec.axisColor, { phase: game.fx.phase, seed: game.pieceIndex + 3.1 });
-  nextCtx.restore();
-
-  // Draw next-2 (smaller, below)
-  if (game.nextSpec2) {
-    const s2 = 20;
-    const x2 = nextCanvas.width / 2 - s2 / 2;
-    const y2 = 108;
-    nextCtx.save();
-    nextCtx.globalAlpha = 0.6;
-    if (game.nextSpec2.childColor === game.nextSpec2.axisColor) {
-      drawBridge(nextCtx, x2 + s2 / 2, y2 - s2 / 2, x2 + s2 / 2, y2 + s2 / 2,
-        game.nextSpec2.axisColor, s2, { phase: game.fx.phase, seed: game.pieceIndex * 0.31 + 0.5 });
+  nextCtx.scale(2, 2);
+  nextCtx.font = '700 12px Segoe UI, sans-serif';
+  nextCtx.textAlign = 'center';
+  function pair(spec, x, y, size, number) {
+    if (!spec) return;
+    const opts = { phase: game.fx.phase, seed: game.pieceIndex + number };
+    if (spec.childColor === spec.axisColor) {
+      drawBridge(nextCtx, x, y - size / 2, x, y + size / 2, spec.axisColor, size, opts);
     }
-    drawPlop(nextCtx, x2, y2 - s2, s2, game.nextSpec2.childColor, { phase: game.fx.phase, seed: game.pieceIndex + 4.2 });
-    drawPlop(nextCtx, x2, y2, s2, game.nextSpec2.axisColor, { phase: game.fx.phase, seed: game.pieceIndex + 5.1 });
-    nextCtx.restore();
+    drawPlop(nextCtx, x - size / 2, y - size, size, spec.childColor, opts);
+    drawPlop(nextCtx, x - size / 2, y, size, spec.axisColor, { ...opts, seed: opts.seed + 1 });
+    nextCtx.fillStyle = number === 1 ? '#f9f7ff' : '#bab8ec';
+    nextCtx.fillText('0' + number, x, 104);
   }
+  pair(game.nextSpec, 32, 46 + Math.sin(game.fx.phase * 2.4) * 2.4, 40, 1);
+  pair(game.nextSpec2, 92, 46, 29, 2);
+  nextCtx.restore();
 }
 
 function canMoveDown() {
@@ -1518,11 +1497,13 @@ initGameShell({
   shellEl: '.plop-wrap',
   surfaceEl: '#plop-surface',
   canvasEl: canvas,
-  baseWidth: canvas.width,
-  baseHeight: canvas.height,
+  baseWidth: canvas.width / 2,
+  baseHeight: canvas.height / 2,
 
   mode: 'fractional',
   fit: 'css',
+  autoScroll: false,
+  viewportPadding: 104,
   onResize: setupView,
 });
 newGame();
