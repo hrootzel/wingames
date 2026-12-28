@@ -32,6 +32,13 @@ body.mahjong {
 
 body.mahjong #app {
   max-width: 1100px;
+  margin: 8px auto;
+  padding: 10px;
+  height: calc(100vh - 16px);
+  height: calc(100dvh - 16px);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr) auto;
 }
 
 body.mahjong .subtitle,
@@ -40,6 +47,7 @@ body.mahjong .status-row {
 }
 
 body.mahjong .tips {
+  margin: 10px 0 0;
   background: var(--mj-tip-bg);
   color: var(--mj-tip-text);
 }
@@ -72,6 +80,10 @@ body.mahjong[data-theme="light"] {
   --mj-canvas-bg: #e5e7eb;
 }
 .mahjong-board {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  gap: 10px;
   background: var(--mj-panel);
   border: 2px solid var(--mj-panel-dark);
   box-shadow: inset 1px 1px 0 var(--mj-panel-light),
@@ -92,6 +104,7 @@ body.mahjong[data-theme="light"] {
 }
 
 .stats {
+  overflow-wrap: anywhere;
   display: grid;
   gap: 4px;
   color: var(--mj-text);
@@ -144,15 +157,14 @@ body.mahjong[data-theme="light"] {
 }
 
 .canvas-wrap {
-  margin-top: 10px;
   padding: 8px;
   border: 2px solid var(--mj-panel-dark);
   background: var(--mj-canvas-wrap-bg);
   box-shadow: inset 1px 1px 0 #ffffff,
     inset -1px -1px 0 var(--mj-panel-dark);
-  overflow: auto;
-  display: flex;
-  justify-content: center;
+  display: grid;
+  place-items: center;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
 }
 
 #mahjong-canvas {
@@ -163,7 +175,6 @@ body.mahjong[data-theme="light"] {
 }
 
 .controls {
-  margin-top: 10px;
   display: flex;
   gap: 10px;
   flex-wrap: wrap;
@@ -269,13 +280,80 @@ button.secondary {
   box-shadow: none;
 }
 
-@media (max-width: 720px) {
-  .topbar {
-    grid-template-columns: 1fr auto;
-    row-gap: 10px;
+@media (max-width: 720px), (max-height: 800px) {
+  body.mahjong #app {
+    margin: 0 auto;
+    height: 100vh;
+    height: 100dvh;
+    padding: 4px;
   }
 
-  .topbar .icon-button {
-    justify-self: end;
+  .mahjong-board, .canvas-wrap, .topbar {
+    padding: 4px;
+    gap: 6px;
+  }
+
+  .topbar {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+  }
+
+  .controls button {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .app-header {
+    gap: 4px;
+  }
+
+  h1 {
+    font-size: 20px;
+  }
+
+  .subtitle {
+    display: none;
+  }
+}
+
+@media (max-height: 800px) and (orientation: landscape) {
+  .tips {
+    display: none;
+  }
+}
+
+@media (max-width: 440px) and (orientation: portrait) {
+  .status-row {
+    width: 100%;
+  }
+}
+
+/* Keep the full height for tiles on landscape phones. */
+@media (min-width: 520px) and (max-height: 540px) {
+  .mahjong-board {
+    grid-template-columns: minmax(0, 1fr) 118px;
+    grid-template-rows: auto 1fr;
+    margin-top: 4px;
+  }
+
+  .canvas-wrap {
+    grid-area: 1 / 1 / 3 / 2;
+  }
+
+  .topbar {
+    grid-template-columns: auto auto;
+    justify-content: space-around;
+  }
+
+  .stats {
+    grid-column: 1 / -1;
+  }
+
+  .controls {
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .controls button {
+    padding-block: 4px;
   }
 }

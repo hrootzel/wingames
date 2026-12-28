@@ -510,11 +510,8 @@ function updateControls() {
 }
 
 function computeLayout() {
-  const wrap = canvas.parentElement;
-  const available = wrap ? wrap.clientWidth - 24 : 720;
-  const spanX = game.bounds.maxX - game.bounds.minX + 2;
-  const baseW = Math.floor((available * 2) / spanX);
-  const tileW = clamp(baseW, 34, 72);
+  // Keep tile geometry in board coordinates, including the raised layers.
+  const tileW = 72;
   const tileH = Math.round(tileW * 1.25);
   const halfW = tileW / 2;
   const halfH = tileH / 2;
@@ -540,18 +537,27 @@ function computeLayout() {
   const originX = padding - minPX;
   const originY = padding - minPY;
 
-  const dpr = window.devicePixelRatio || 1;
-  canvas.width = Math.ceil(width * dpr);
-  canvas.height = Math.ceil(height * dpr);
-  canvas.style.width = `${width}px`;
-  canvas.style.height = `${height}px`;
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-
   game.view = { tileW, tileH, halfW, halfH, zOffset, originX, originY, width, height };
   for (const tile of game.tiles) {
     tile.px = originX + (tile.slot.x - game.bounds.minX) * halfW + tile.slot.z * zOffset;
     tile.py = originY + (tile.slot.y - game.bounds.minY) * halfH - tile.slot.z * zOffset;
   }
+  fitCanvas();
+}
+
+function fitCanvas() {
+  const { width, height } = game.view;
+  const wrap = canvas.parentElement;
+  const style = getComputedStyle(wrap);
+  const availableW = wrap.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+  const availableH = wrap.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom);
+  const scale = Math.max(0, Math.min(availableW / width, availableH / height));
+  const dpr = window.devicePixelRatio || 1;
+  canvas.style.width = `${width * scale}px`;
+  canvas.style.height = `${height * scale}px`;
+  canvas.width = Math.ceil(width * scale * dpr);
+  canvas.height = Math.ceil(height * scale * dpr);
+  ctx.setTransform(canvas.width / width, 0, 0, canvas.height / height, 0, 0);
 }
 
 function startPulse(type, ids) {
@@ -891,25 +897,23 @@ function shuffleTiles() {
 }
 
 function onCanvasClick(ev) {
-  const rect = canvas.getBoundingClientRect();
-  const x = ev.clientX - rect.left;
-  const y = ev.clientY - rect.top;
+  const { x, y } = boardPoint(ev);
   const tile = pickTileAt(x, y);
   handleTileClick(tile);
 }
 
-function touchPoint(touch) {
+function boardPoint(point) {
   const rect = canvas.getBoundingClientRect();
   return {
-    x: touch.clientX - rect.left,
-    y: touch.clientY - rect.top,
+    x: (point.clientX - rect.left) * game.view.width / rect.width,
+    y: (point.clientY - rect.top) * game.view.height / rect.height,
   };
 }
 
 function onTouchStart(ev) {
   ev.preventDefault();
   for (const touch of ev.changedTouches) {
-    activeTouches.set(touch.identifier, touchPoint(touch));
+    activeTouches.set(touch.identifier, boardPoint(touch));
   }
   multiTouchActive = activeTouches.size >= 2;
   if (multiTouchActive) {
@@ -921,7 +925,7 @@ function onTouchStart(ev) {
 function onTouchMove(ev) {
   for (const touch of ev.changedTouches) {
     if (activeTouches.has(touch.identifier)) {
-      activeTouches.set(touch.identifier, touchPoint(touch));
+      activeTouches.set(touch.identifier, boardPoint(touch));
     }
   }
 }
@@ -933,7 +937,7 @@ function onTouchEnd(ev) {
   }
   if (activeTouches.size === 0) {
     if (!multiTouchActive && ev.changedTouches.length > 0) {
-      const point = touchPoint(ev.changedTouches[0]);
+      const point = boardPoint(ev.changedTouches[0]);
       const tile = pickTileAt(point.x, point.y);
       handleTileClick(tile);
     }
@@ -1069,11 +1073,11 @@ function attachEvents() {
     undoLimitInput.disabled = !undoToggle.checked;
   });
 
-  window.addEventListener('resize', () => {
+  new ResizeObserver(() => {
     if (!game) return;
-    computeLayout();
+    fitCanvas();
     render();
-  });
+  }).observe(canvas.parentElement);
 
   document.addEventListener('keydown', (ev) => {
     if (ev.key === 'Escape' && !settingsModal.classList.contains('hidden')) {
