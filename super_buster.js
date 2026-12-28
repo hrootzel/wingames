@@ -1,6 +1,6 @@
 import { SfxEngine } from './sfx_engine.js';
 import { BANK_SUPERBUSTER } from './sfx_bank_super_buster.js';
-import { drawBackground, drawHarpoon, drawBall, drawPlayer, drawPowerup } from './super_buster_sprite.js';
+import { drawBackground, drawPlatform, drawLadder, drawHarpoon, drawBall, drawPlayer, drawPowerup } from './super_buster_sprite.js';
 import { initGameShell } from './game-shell.js';
 import {
   clamp,
@@ -1695,54 +1695,18 @@ function drawGeometry(ctx2d, geometry) {
   const solids = geometry?.solids || [];
   if (solids.length) {
     for (const rect of solids) {
-      const verticalish = rect.kind === 'barrier' || rect.h > rect.w;
       const decayAlpha = rect._destroyed
         ? clamp((Number(rect._crumble) || 0) / SOLID_CRUMBLE_DURATION, 0, 1)
         : 1;
       if (decayAlpha <= 0) continue;
       ctx2d.save();
       ctx2d.globalAlpha = decayAlpha;
-      if (verticalish) {
-        ctx2d.fillStyle = rect.destructible ? 'rgba(110, 52, 45, 0.7)' : 'rgba(41, 54, 72, 0.82)';
-        ctx2d.strokeStyle = rect.destructible ? 'rgba(254, 202, 202, 0.58)' : 'rgba(148, 163, 184, 0.5)';
-      } else {
-        ctx2d.fillStyle = rect.destructible ? 'rgba(81, 54, 36, 0.74)' : 'rgba(15, 23, 42, 0.78)';
-        ctx2d.strokeStyle = rect.destructible ? 'rgba(253, 186, 116, 0.55)' : 'rgba(148, 163, 184, 0.45)';
-      }
-      ctx2d.lineWidth = 1;
-      ctx2d.fillRect(rect.x, rect.y, rect.w, rect.h);
-      ctx2d.strokeRect(rect.x + 0.5, rect.y + 0.5, rect.w - 1, rect.h - 1);
-      if (rect.destructible && !rect._destroyed) {
-        const hp = Math.max(1, Number(rect._hp) || Number(rect.hitPoints) || 1);
-        const cracks = Math.min(4, hp + 1);
-        ctx2d.strokeStyle = verticalish ? 'rgba(254, 226, 226, 0.22)' : 'rgba(255, 237, 213, 0.24)';
-        for (let i = 0; i < cracks; i += 1) {
-          const fx = rect.x + (rect.w * (i + 1)) / (cracks + 1);
-          ctx2d.beginPath();
-          ctx2d.moveTo(fx - 3, rect.y + 2);
-          ctx2d.lineTo(fx + 2, rect.y + rect.h - 2);
-          ctx2d.stroke();
-        }
-      }
+      drawPlatform(ctx2d, rect);
       ctx2d.restore();
     }
   }
 
-  const ladders = geometry?.ladders || [];
-  if (ladders.length) {
-    ctx2d.strokeStyle = 'rgba(249, 115, 22, 0.55)';
-    ctx2d.lineWidth = 1.5;
-    for (const ladder of ladders) {
-      ctx2d.strokeRect(ladder.x, ladder.y, ladder.w, ladder.h);
-      const rungGap = 10;
-      for (let y = ladder.y + 6; y < ladder.y + ladder.h; y += rungGap) {
-        ctx2d.beginPath();
-        ctx2d.moveTo(ladder.x + 3, y);
-        ctx2d.lineTo(ladder.x + ladder.w - 3, y);
-        ctx2d.stroke();
-      }
-    }
-  }
+  for (const ladder of geometry?.ladders || []) drawLadder(ctx2d, ladder);
 }
 
 function drawParticles(ctx2d) {
@@ -2336,7 +2300,8 @@ initGameShell({
   baseHeight: WORLD_H,
   canvasBias: 'wide',
   mode: 'fractional',
-  fit: 'css',
+  fit: 'backing',
+  context: ctx,
 });
 
 installDebugApi();
