@@ -1,224 +1,224 @@
-import { roundRect } from './rendering_engine.js';
+// Aurora Cut artwork, centered on a 43-unit cell.
+const COLORS = { R: '#ff507c', G: '#26f1b0', B: '#48baff', Y: '#ffce38' };
+const WHITE = '#fffaff';
+const WELL = '#030d1c';
+const TAU = Math.PI * 2;
+const CELL = 43;
+const crown = new Path2D('M-8 -12 L-10 -18 L-4 -15 L0 -21 L4 -15 L10 -18 L8 -12Z');
+const bolt = new Path2D('M2 -12 L-9 2 H-2 L-5 12 L9 -3 H2 L7 -12Z');
+const diamond = new Path2D('M-20 -6 L-11 -17 H11 L20 -6 L0 19Z');
+const facets = new Path2D('M-20 -6 H20 M-11 -17 L-7 -6 L0 19 L7 -6 L11 -17 M-7 -6 L0 -17 L7 -6');
+const star = new Path2D('M0 -1 Q.1 -.1 1 0 Q.1 .1 0 1 Q-.1 .1 -1 0 Q-.1 -.1 0 -1');
 
-export function drawGemFill(ctx, x, y, s, palette, opts = {}) {
-  const r = s * 0.2;
-  const grad = ctx.createLinearGradient(x, y, x + s, y + s);
-  grad.addColorStop(0, palette.light);
-  grad.addColorStop(0.5, palette.base);
-  grad.addColorStop(1, palette.dark);
-  ctx.fillStyle = grad;
-  roundRect(ctx, x + 1, y + 1, s - 2, s - 2, r);
+function gradient(ctx, y, ...stops) {
+  const g = ctx.createLinearGradient(0, -y, 0, y);
+  stops.forEach((color, i) => g.addColorStop(i / (stops.length - 1), color));
+  return g;
+}
+
+function cut(x, y, bevel) {
+  const p = new Path2D();
+  p.moveTo(-x + bevel, -y);
+  p.lineTo(x - bevel, -y);
+  p.lineTo(x, -y + bevel);
+  p.lineTo(x, y - bevel);
+  p.lineTo(x - bevel, y);
+  p.lineTo(-x + bevel, y);
+  p.lineTo(-x, y - bevel);
+  p.lineTo(-x, -y + bevel);
+  p.closePath();
+  return p;
+}
+
+function oval(ctx, x, y, w, h, color) {
+  ctx.beginPath();
+  ctx.ellipse(x, y, w, h, 0, 0, TAU);
+  ctx.fillStyle = color;
   ctx.fill();
+}
 
-  if (opts.highlight !== false) {
+function sparkle(ctx, x, y, size) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(size, size);
+  ctx.fillStyle = WHITE;
+  ctx.fill(star);
+  ctx.restore();
+}
+
+function face(ctx, key, power) {
+  ctx.save();
+  ctx.fillStyle = ctx.strokeStyle = WHITE;
+  ctx.lineCap = 'round';
+  if (power) {
+    ctx.scale(1.6, 1.6);
+    ctx.translate(0, 3);
+    ctx.fill(crown);
+  }
+  ctx.translate(0, 2);
+  for (const side of [-1, 1]) {
     ctx.save();
-    const phase = opts.shinePhase ?? 0;
-    const shimmer = 0.22 + 0.22 * (0.5 + 0.5 * Math.sin(phase * 6.283));
-    ctx.globalAlpha = shimmer;
-    ctx.fillStyle = '#ffffff';
+    ctx.scale(side, 1);
+    ctx.lineWidth = 2.5;
+    if (key === 'G') {
+      ctx.stroke(new Path2D('M4 0 Q7 -6 10 0'));
+    } else if (key === 'B') {
+      ctx.stroke(new Path2D('M5 -1 H9'));
+    } else {
+      oval(ctx, 7, -1, 2.1, 3.4, WHITE);
+      if (key === 'R') ctx.stroke(new Path2D('M4 -5 L9 -7'));
+    }
+    oval(ctx, 10, 3.7, 2.7, 1.3, '#ffd1f494');
+    ctx.restore();
+  }
+  if (key === 'Y') oval(ctx, 0, 4, 1.8, 2.4, WHITE);
+  else {
+    ctx.lineWidth = 1.7;
+    ctx.stroke(new Path2D('M-3 3 Q0 7 3 3'));
+  }
+  ctx.restore();
+}
+
+function crystal(ctx, key, x, y, power, light) {
+  const color = COLORS[key];
+  const bevel = power ? 12 : 7;
+  const d = power ? 10 : 5;
+  const body = cut(x, y, bevel);
+  ctx.shadowColor = color + '85';
+  ctx.shadowBlur = power ? 20 : 10;
+  ctx.fillStyle = gradient(ctx, y, color, WELL, color + 'cf');
+  ctx.fill(body);
+  ctx.shadowBlur = 0;
+  ctx.save();
+  ctx.clip(body);
+  for (const side of [-1, 1]) {
+    ctx.save();
+    ctx.scale(1, side);
     ctx.beginPath();
-    ctx.ellipse(
-      x + s * (0.31 + 0.05 * Math.sin(phase * 12.566)),
-      y + s * 0.27,
-      s * 0.25,
-      s * 0.18,
-      -0.4,
-      0,
-      Math.PI * 2
-    );
+    ctx.moveTo(-x, -y);
+    ctx.lineTo(x, -y);
+    ctx.lineTo(x - d, -y + d);
+    ctx.lineTo(-x + d, -y + d);
+    ctx.fillStyle = side === 1 ? '#ffffff66' : color + '77';
     ctx.fill();
     ctx.restore();
   }
-
-  if (opts.face) {
-    drawGemFace(ctx, x, y, s, opts.faceVariant ?? 0);
-  }
+  const core = cut(x - d, y - d, bevel * 0.55);
+  ctx.fillStyle = gradient(ctx, y, color + 'b0', WELL, color + 'bd');
+  ctx.fill(core);
+  ctx.strokeStyle = '#ffffff65';
+  ctx.lineWidth = 1;
+  ctx.stroke(core);
+  const shine = ctx.createLinearGradient(-x + light * 10, -y, x + light * 10, y);
+  shine.addColorStop(0.18, '#ffffff00');
+  shine.addColorStop(0.23, '#ffffff4a');
+  shine.addColorStop(0.39, '#ffffff00');
+  ctx.fillStyle = shine;
+  ctx.fill(body);
+  ctx.restore();
+  ctx.strokeStyle = gradient(ctx, y, WHITE, color, color, WHITE);
+  ctx.lineWidth = 1.5;
+  ctx.stroke(body);
+  if (power) sparkle(ctx, x - 7, -y + 6, 7 + light * 2);
+  face(ctx, key, power);
 }
 
-export function drawGemBorder(ctx, x, y, s, stroke) {
-  const r = s * 0.2;
-  ctx.strokeStyle = stroke;
+// Only the four standard gem colors use the fixed-size reflection cache.
+const tiles = new Map();
+function normal(ctx, key, light) {
+  const step = Math.round(light * 8);
+  const id = key + step;
+  if (!tiles.has(id)) {
+    const tile = document.createElement('canvas');
+    tile.width = tile.height = 120;
+    const brush = tile.getContext('2d');
+    brush.setTransform(2, 0, 0, 2, 60, 60);
+    crystal(brush, key, 19.5, 19.5, false, step / 8);
+    tiles.set(id, tile);
+  }
+  ctx.drawImage(tiles.get(id), -30, -30, 60, 60);
+}
+
+function crash(ctx, color, angle) {
+  ctx.shadowColor = color;
+  ctx.shadowBlur = 20 + 6 * Math.sin(angle);
+  oval(ctx, 0, 0, 18.5, 18.5, gradient(ctx, 19, color, WELL, color));
+  ctx.strokeStyle = color;
   ctx.lineWidth = 2;
-  roundRect(ctx, x + 1, y + 1, s - 2, s - 2, r);
   ctx.stroke();
-}
-
-export function drawPowerEdges(ctx, x, y, s, edges, stroke) {
-  ctx.strokeStyle = stroke;
-  ctx.lineWidth = 2.2;
-  ctx.lineCap = 'round';
-  const inset = 2;
-  if (edges.top) {
-    ctx.beginPath();
-    ctx.moveTo(x + inset, y + inset);
-    ctx.lineTo(x + s - inset, y + inset);
-    ctx.stroke();
-  }
-  if (edges.bottom) {
-    ctx.beginPath();
-    ctx.moveTo(x + inset, y + s - inset);
-    ctx.lineTo(x + s - inset, y + s - inset);
-    ctx.stroke();
-  }
-  if (edges.left) {
-    ctx.beginPath();
-    ctx.moveTo(x + inset, y + inset);
-    ctx.lineTo(x + inset, y + s - inset);
-    ctx.stroke();
-  }
-  if (edges.right) {
-    ctx.beginPath();
-    ctx.moveTo(x + s - inset, y + inset);
-    ctx.lineTo(x + s - inset, y + s - inset);
-    ctx.stroke();
-  }
-}
-
-export function drawCrashOverlay(ctx, x, y, s) {
-  ctx.save();
-  ctx.strokeStyle = 'rgba(255, 255, 255, 0.9)';
-  ctx.lineWidth = Math.max(2, s * 0.1);
-  ctx.lineCap = 'round';
-  ctx.beginPath();
-  ctx.moveTo(x + s * 0.24, y + s * 0.24);
-  ctx.lineTo(x + s * 0.76, y + s * 0.76);
-  ctx.moveTo(x + s * 0.76, y + s * 0.24);
-  ctx.lineTo(x + s * 0.24, y + s * 0.76);
+  ctx.shadowBlur = 0;
+  oval(ctx, 0, 0, 14, 14, WELL);
+  ctx.strokeStyle = '#ffffffbc';
+  ctx.lineWidth = 1;
   ctx.stroke();
-  ctx.globalAlpha = 0.8;
-  ctx.beginPath();
-  ctx.arc(x + s * 0.5, y + s * 0.5, s * 0.16, 0, Math.PI * 2);
-  ctx.stroke();
-  ctx.restore();
-}
-
-function drawGemFace(ctx, x, y, s, variant) {
-  const eyeY = y + s * 0.48;
-  const eyeRX = s * 0.045;
-  const eyeRY = s * 0.06;
-  const leftX = x + s * 0.38;
-  const rightX = x + s * 0.62;
-  ctx.save();
-  ctx.fillStyle = 'rgba(13, 18, 26, 0.72)';
-  ctx.beginPath();
-  ctx.ellipse(leftX, eyeY, eyeRX, eyeRY, 0, 0, Math.PI * 2);
-  ctx.ellipse(rightX, eyeY, eyeRX, eyeRY, 0, 0, Math.PI * 2);
-  ctx.fill();
-
-  ctx.strokeStyle = 'rgba(13, 18, 26, 0.72)';
-  ctx.lineWidth = Math.max(1, s * 0.06);
-  ctx.lineCap = 'round';
-  const mouthY = y + s * 0.67;
-  if (variant % 4 === 0) {
-    ctx.beginPath();
-    ctx.arc(x + s * 0.5, mouthY, s * 0.1, 0, Math.PI);
-    ctx.stroke();
-  } else if (variant % 4 === 1) {
-    ctx.beginPath();
-    ctx.arc(x + s * 0.5, mouthY + s * 0.03, s * 0.08, Math.PI, 0);
-    ctx.stroke();
-  } else if (variant % 4 === 2) {
-    ctx.beginPath();
-    ctx.moveTo(x + s * 0.42, mouthY);
-    ctx.lineTo(x + s * 0.58, mouthY);
-    ctx.stroke();
-  } else {
-    ctx.beginPath();
-    ctx.arc(x + s * 0.5, mouthY, s * 0.06, 0, Math.PI * 2);
-    ctx.stroke();
+  ctx.fillStyle = WHITE;
+  ctx.fill(bolt);
+  ctx.rotate(angle);
+  for (let k = 0; k < 4; k++) {
+    ctx.rotate(Math.PI / 2);
+    ctx.fillRect(-3, -20, 6, 4);
   }
-  ctx.restore();
 }
 
-export function drawGarbageOverlay(ctx, x, y, s) {
-  ctx.save();
-  ctx.strokeStyle = 'rgba(255,255,255,0.35)';
-  ctx.lineWidth = Math.max(1.2, s * 0.045);
-  ctx.beginPath();
-  ctx.moveTo(x + s * 0.2, y + s * 0.2);
-  ctx.lineTo(x + s * 0.8, y + s * 0.8);
-  ctx.moveTo(x + s * 0.8, y + s * 0.2);
-  ctx.lineTo(x + s * 0.2, y + s * 0.8);
-  ctx.stroke();
-  ctx.restore();
+function drawDiamond(ctx, light) {
+  const rainbow = ctx.createLinearGradient(-17, -15, 14, 17);
+  ['#fff', '#71ffec', '#96aaff', '#f398ff', '#ffdb74'].forEach((color, n) => rainbow.addColorStop(n / 4, color));
+  ctx.shadowColor = '#c896ff';
+  ctx.shadowBlur = 20;
+  ctx.fillStyle = rainbow;
+  ctx.fill(diamond);
+  ctx.shadowBlur = 0;
+  ctx.strokeStyle = WHITE;
+  ctx.lineWidth = 2;
+  ctx.stroke(diamond);
+  ctx.fillStyle = '#4328ca66';
+  ctx.fill(new Path2D('M-20 -6 L-7 -6 L0 19Z'));
+  ctx.lineWidth = 1.5;
+  ctx.stroke(facets);
+  sparkle(ctx, 11, -12, 7 + light);
 }
 
-export function drawCounterNumber(ctx, x, y, s, value) {
-  if (!Number.isFinite(value) || value <= 0) return;
-  ctx.save();
-  ctx.fillStyle = '#fef3c7';
-  ctx.strokeStyle = 'rgba(15, 23, 42, 0.9)';
-  ctx.lineWidth = 3;
+function counter(ctx, gem) {
+  const body = cut(19, 19, 5);
+  ctx.fillStyle = gradient(ctx, 19, '#8892b4', '#394366', '#262640');
+  ctx.fill(body);
+  ctx.strokeStyle = '#a2acbe';
+  ctx.lineWidth = 1.4;
+  ctx.stroke(body);
+  ctx.fillStyle = '#171a34';
+  ctx.fill(cut(14, 14, 4));
+  for (const x of [-15, 15]) {
+    for (const y of [-15, 15]) oval(ctx, x, y, 1.5, 1.5, '#bbc6dd');
+  }
+  // Preserve the preview of the color the counter will turn into.
+  if (COLORS[gem.color]) {
+    ctx.fillStyle = COLORS[gem.color];
+    ctx.fillRect(-8, 11, 16, 2);
+  }
+  ctx.fillStyle = WHITE;
   ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.font = `900 ${Math.floor(s * 0.42)}px Trebuchet MS, Segoe UI, sans-serif`;
-  const txt = String(Math.floor(value));
-  ctx.strokeText(txt, x + s * 0.5, y + s * 0.54);
-  ctx.fillText(txt, x + s * 0.5, y + s * 0.54);
+  ctx.font = '900 20px "Arial Black", sans-serif';
+  if (gem.counter > 0) ctx.fillText(String(gem.counter), 0, 7, 25);
+}
+
+export function drawGem(ctx, gem, x, y, size, phase) {
+  const angle = TAU * (phase + (gem.shine || 0));
+  ctx.save();
+  ctx.translate(x + size / 2, y + size / 2);
+  ctx.scale(size / CELL, size / CELL);
+  switch (gem.kind) {
+    case 'CRASH': crash(ctx, COLORS[gem.color], angle); break;
+    case 'DIAMOND': drawDiamond(ctx, Math.sin(angle)); break;
+    case 'GARBAGE': counter(ctx, gem); break;
+    case 'NORMAL': normal(ctx, gem.color, Math.sin(angle)); break;
+  }
   ctx.restore();
 }
 
-export function drawPowerRectGloss(ctx, x, y, w, h, palette, phase = 0) {
-  const r = Math.min(w, h) * 0.18;
+export function drawPowerGem(ctx, key, x, y, w, h, size, phase) {
   ctx.save();
-
-  const body = ctx.createLinearGradient(x, y, x + w, y + h);
-  body.addColorStop(0, palette.light);
-  body.addColorStop(0.55, palette.base);
-  body.addColorStop(1, palette.dark);
-  ctx.globalAlpha = 0.34;
-  ctx.fillStyle = body;
-  roundRect(ctx, x + 1, y + 1, w - 2, h - 2, r);
-  ctx.fill();
-
-  const gleam = ctx.createLinearGradient(x, y, x, y + h * 0.6);
-  gleam.addColorStop(0, 'rgba(255,255,255,0.55)');
-  gleam.addColorStop(1, 'rgba(255,255,255,0)');
-  ctx.globalAlpha = 0.7;
-  ctx.fillStyle = gleam;
-  roundRect(ctx, x + 2, y + 2, w - 4, Math.max(8, h * 0.42), r * 0.8);
-  ctx.fill();
-
-  ctx.globalAlpha = 0.28 + 0.2 * (0.5 + 0.5 * Math.sin(phase * 6.283));
-  ctx.fillStyle = '#ffffff';
-  ctx.beginPath();
-  ctx.ellipse(
-    x + w * 0.26 + Math.sin(phase * 12.566) * Math.min(6, w * 0.05),
-    y + h * 0.22,
-    Math.max(8, w * 0.2),
-    Math.max(6, h * 0.14),
-    -0.35,
-    0,
-    Math.PI * 2
-  );
-  ctx.fill();
-
-  ctx.globalAlpha = 0.6;
-  ctx.lineWidth = 2.4;
-  ctx.strokeStyle = palette.stroke;
-  roundRect(ctx, x + 1, y + 1, w - 2, h - 2, r);
-  ctx.stroke();
-  ctx.restore();
-}
-
-export function drawDiamond(ctx, x, y, s) {
-  const size = s * 0.6;
-  ctx.save();
-  ctx.translate(x + s / 2, y + s / 2);
-  ctx.rotate(Math.PI / 4);
-  const grad = ctx.createLinearGradient(-size / 2, -size / 2, size / 2, size / 2);
-  grad.addColorStop(0, '#f9fafb');
-  grad.addColorStop(1, '#94a3b8');
-  ctx.fillStyle = grad;
-  ctx.fillRect(-size / 2, -size / 2, size, size);
-  const rainbow = ctx.createLinearGradient(-size / 2, 0, size / 2, 0);
-  rainbow.addColorStop(0, '#f43f5e');
-  rainbow.addColorStop(0.25, '#f59e0b');
-  rainbow.addColorStop(0.5, '#22c55e');
-  rainbow.addColorStop(0.75, '#3b82f6');
-  rainbow.addColorStop(1, '#a855f7');
-  ctx.strokeStyle = rainbow;
-  ctx.lineWidth = s * 0.12;
-  ctx.strokeRect(-size / 2, -size / 2, size, size);
+  ctx.translate(x + w / 2, y + h / 2);
+  ctx.scale(size / CELL, size / CELL);
+  crystal(ctx, key, w * CELL / (2 * size) - 2, h * CELL / (2 * size) - 2, true, Math.sin(TAU * phase));
   ctx.restore();
 }

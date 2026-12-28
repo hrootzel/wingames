@@ -1,5 +1,6 @@
 import { readSetting, writeSetting } from './card_settings.js';
 import { courtPortrait } from './card_courts.js';
+import { masquePortrait, masqueSuitIcon } from './card_masques.js';
 
 // Add a stable id and label here to expose a deck in every game. All hooks are
 // optional. renderArt returns a new node for the center, or null for the usual
@@ -18,6 +19,11 @@ export const DECKS = {
     },
   },
   classic: { label: 'Classic' },
+  masques: {
+    label: 'Masques',
+    suitIcon: masqueSuitIcon,
+    renderArt: masquePortrait,
+  },
 };
 
 export const DEFAULT_DECK = 'geometric';

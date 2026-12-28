@@ -32,6 +32,17 @@
           <div class="buster-surface gs-surface" id="buster-surface">
             <canvas id="buster-canvas" width="640" height="360" aria-label="Super Buster playfield"></canvas>
           </div>
+          <div class="touch-controls" id="touch-controls" aria-label="Touch controls">
+            <div class="touch-dpad">
+              <button type="button" class="touch-btn" data-touch="left" aria-label="Move left">&#9664;</button>
+              <div class="touch-vert">
+                <button type="button" class="touch-btn" data-touch="up" aria-label="Climb up">&#9650;</button>
+                <button type="button" class="touch-btn" data-touch="down" aria-label="Climb down">&#9660;</button>
+              </div>
+              <button type="button" class="touch-btn" data-touch="right" aria-label="Move right">&#9654;</button>
+            </div>
+            <button type="button" class="touch-btn touch-fire" data-touch="fire" aria-label="Fire harpoon">FIRE</button>
+          </div>
         </div>
 
         <div class="buster-panel gs-hud">
@@ -39,23 +50,31 @@
             <h3>Scoreboard</h3>
             <div class="quick-stats buster-stats">
               <div>Score: <span id="score">0</span></div>
-              <div>Level: <span id="level">1</span></div>
+              <div>High: <span id="high-score">0</span></div>
+              <div>Stage: <span id="level">1</span></div>
               <div>Lives: <span id="lives">3</span></div>
               <div>Time: <span id="time">0.0</span></div>
+            </div>
+            <div class="buster-badges">
+              <span id="weapon-badge" class="badge badge-weapon">Harpoon</span>
+              <span id="combo-badge" class="badge badge-combo hidden">2x</span>
+              <span id="fx-badge" class="badge badge-fx hidden"></span>
             </div>
           </div>
 
           <div class="panel-box" data-gs-snap="bottom" data-gs-fit="optional">
             <h3>Controls</h3>
             <div class="key-hints">
-              <div><span class="key">Left/Right</span> Move</div>
-              <div><span class="key">Up/Down</span> Climb ladder</div>
-              <div><span class="key">Space/Enter</span> Fire harpoon</div>
-              <div><span class="key">R</span> Restart</div>
+              <div><span class="key">Arrows / WASD</span> Move &amp; Climb</div>
+              <div><span class="key">Space / Enter</span> Fire</div>
+              <div><span class="key">P / Esc</span> Pause</div>
+              <div><span class="key">M / R</span> Mute / Restart</div>
             </div>
 
             <div class="control-group buster-controls">
               <button id="new-game">New Game</button>
+              <button id="pause-btn" class="secondary">Pause</button>
+              <button id="mute-btn" class="secondary">Mute</button>
             </div>
           </div>
         </div>
@@ -63,8 +82,8 @@
     </div>
 
     <p class="tips">
-      Pop every bouncing ball by hitting it with the harpoon. Each hit splits a ball
-      into two smaller ones until the tiniest size disappears. Clear all levels to win.
+      Pop every bouncing bubble with your harpoon. Consecutive pops of the same bubble size build up to an
+      8x chain multiplier. Keep upgraded weapons between stages, break cracked tiles for drops, and clear all stages to win.
     </p>
   </div>
 
@@ -86,9 +105,13 @@
         <label class="ms-field">
           <span>Game Mode</span>
           <select id="opt-mode">
-            <option value="campaign">Campaign</option>
-            <option value="endless">Endless</option>
+            <option value="campaign">Tour (Campaign)</option>
+            <option value="endless">Panic (Endless)</option>
           </select>
+        </label>
+        <label class="ms-field">
+          <span>Start Stage (Tour)</span>
+          <input id="opt-start-level" type="number" min="1" max="40" step="1" value="1">
         </label>
         <label class="ms-field">
           <span>Difficulty</span>
@@ -100,14 +123,18 @@
           </select>
         </label>
         <label class="ms-toggle">
-          <input id="opt-geometry" type="checkbox">
-          <span>Show platforms and ladders overlay</span>
+          <input id="opt-music" type="checkbox">
+          <span>Arcade background music</span>
+        </label>
+        <label class="ms-toggle">
+          <input id="opt-debug" type="checkbox">
+          <span>Show hitbox debug overlay</span>
         </label>
         <label class="ms-field">
           <span>Audio Volume</span>
           <input id="opt-volume" type="range" min="0" max="1" step="0.01">
         </label>
-        <p id="settings-hint" class="ms-note">More gameplay options can be added here later.</p>
+        <p id="settings-hint" class="ms-note">Gamepad supported automatically. Press P or Esc anytime to pause.</p>
       </div>
 
       <div class="ms-actions">

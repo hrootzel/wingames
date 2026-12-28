@@ -1,6 +1,6 @@
 import { createSession } from './card_session.js';
 import { tableauHint, stockHint } from './card_hints.js';
-import { motionEnabled } from './card_effects.js';
+import { motionEnabled, invalidMove } from './card_effects.js';
 /**
  * Shared play and rendering for Klondike, Yukon and Russian Solitaire.
  */
@@ -248,6 +248,7 @@ function handleRedeal() {
   const threshold = getRedealThreshold();
   if (options.scoreMode === 'vegas' && state.wasteRedeals >= threshold) {
     statusEl.textContent = 'No more redeals in Vegas mode.';
+    invalidMove();
     sfx.play(BANK_KLONDIKE, 'invalid');
     return;
   }
@@ -357,6 +358,7 @@ function moveSelectionToTableau(targetIndex, fromDrag = false) {
   const targetStack = state.tableau[targetIndex];
   if (!canMoveToTableau(moving[0], targetStack)) {
     if (!fromDrag) {
+      invalidMove();
       sfx.play(BANK_KLONDIKE, 'invalid');
     }
     return false;
@@ -374,7 +376,9 @@ function moveSelectionToTableau(targetIndex, fromDrag = false) {
   selection = null;
   state.started = true;
   startTimer();
+  finishIfSafe();
   render();
+  checkForWin();
   return true;
 }
 
@@ -388,6 +392,7 @@ function moveSelectionToFoundation(targetIndex, fromDrag = false) {
   const stack = state.foundations[destIndex];
   if (!canMoveToFoundation(moving[0], stack)) {
     if (!fromDrag) {
+      invalidMove();
       sfx.play(BANK_KLONDIKE, 'invalid');
     }
     return false;
@@ -396,6 +401,7 @@ function moveSelectionToFoundation(targetIndex, fromDrag = false) {
     const sourceStack = state.tableau[selection.pileIndex];
     if (selection.cardIndex !== sourceStack.length - 1) {
       if (!fromDrag) {
+        invalidMove();
         sfx.play(BANK_KLONDIKE, 'invalid');
       }
       return false;
@@ -414,6 +420,7 @@ function moveSelectionToFoundation(targetIndex, fromDrag = false) {
   selection = null;
   state.started = true;
   startTimer();
+  finishIfSafe();
   render();
   checkForWin();
   return true;
@@ -450,6 +457,17 @@ function autoMoveOnce() {
   return false;
 }
 
+function canFinish() {
+  return hasStock && !state.won && !state.stock.length && !state.waste.length &&
+    state.tableau.every(stack => stack.every(card => card.faceUp));
+}
+
+function finishIfSafe() {
+  // A fully exposed Klondike tableau is descending in every column.
+  // Complete it within the triggering move so Undo restores the last choice.
+  if (canFinish()) while (autoMoveOnce()) { /* move until complete */ }
+}
+
 function autoMoveAll() {
   if (state.won) return;
   unlockAudio();
@@ -464,7 +482,6 @@ function autoMoveAll() {
   render();
   checkForWin();
 }
-
 
 function resetSelection() {
   selection = null;
@@ -681,7 +698,7 @@ function renderStock() {
   stockEl.appendChild(pile);
   const count = document.createElement('span');
   count.className = 'stock-count';
-  count.textContent = state.stock.length || '↻';
+  count.textContent = state.stock.length || (state.waste.length && (options.scoreMode !== 'vegas' || state.wasteRedeals < getRedealThreshold()) ? '↻' : '');
   stockEl.append(count);
 }
 
@@ -781,6 +798,7 @@ function attemptDrop(clientX, clientY) {
   }
   if (!handled) {
     if (selection) {
+      invalidMove();
       sfx.play(BANK_KLONDIKE, 'invalid');
     }
     selection = null;
@@ -974,8 +992,7 @@ function render() {
   renderFoundations();
   renderTableau();
   updateStatus();
-  autoBtn.textContent = hasStock && !state.won && !state.stock.length && !state.waste.length &&
-    state.tableau.every(stack => stack.every(card => card.faceUp)) ? 'Finish' : 'Auto Move';
+  autoBtn.disabled = state.won;
   cleanupDanglingPreviews();
   session.rendered();
 }

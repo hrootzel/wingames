@@ -3,16 +3,7 @@ import { SfxEngine } from './sfx_engine.js';
 import { BANK_PUZZLEPUNCHER } from './sfx_bank_puzzle_puncher.js';
 import { roundRect } from './rendering_engine.js';
 import { initGameShell } from './game-shell.js';
-import {
-  drawGemFill,
-  drawGemBorder,
-  drawPowerEdges,
-  drawCrashOverlay,
-  drawDiamond,
-  drawGarbageOverlay,
-  drawCounterNumber,
-  drawPowerRectGloss,
-} from './puzzle_puncher_sprite.js';
+import { drawGem, drawPowerGem } from './puzzle_puncher_sprite.js';
 
 const W = 6;
 const H = 13;
@@ -35,14 +26,6 @@ const GameState = {
 };
 
 const COLORS = ['R', 'G', 'B', 'Y'];
-
-const PALETTE = {
-  R: { base: '#ef4444', light: '#fca5a5', dark: '#b91c1c', stroke: '#7f1d1d' },
-  G: { base: '#22c55e', light: '#86efac', dark: '#15803d', stroke: '#14532d' },
-  B: { base: '#3b82f6', light: '#93c5fd', dark: '#1d4ed8', stroke: '#1e3a8a' },
-  Y: { base: '#facc15', light: '#fde68a', dark: '#d97706', stroke: '#a16207' },
-  X: { base: '#6b7280', light: '#d1d5db', dark: '#374151', stroke: '#111827' },
-};
 
 const SCORE = {
   NORMAL: 10,
@@ -84,14 +67,22 @@ const levelEl = document.getElementById('level');
 const piecesEl = document.getElementById('pieces');
 const pressureEl = document.getElementById('pressure');
 const statusEl = document.getElementById('status');
+const settingsToggle = document.getElementById('settings-toggle');
+const settingsModal = document.getElementById('settings-modal');
+const settingsClose = document.getElementById('settings-close');
+const settingsApply = document.getElementById('settings-apply');
+const settingsCancel = document.getElementById('settings-cancel');
+const touchModeSelect = document.getElementById('touch-mode');
 const newBtn = document.getElementById('new-game');
 const pauseBtn = document.getElementById('pause');
 
 const sfx = new SfxEngine({ master: 0.6 });
 let audioUnlocked = false;
 
+// Backing pixels per logical pixel. Keep the shell and touch stride in logical units.
+const RESOLUTION = 2;
 const view = {
-  cellSize: 40,
+  cellSize: 40 * RESOLUTION,
   boardLeft: 0,
   boardTop: 0,
   boardWidth: 0,
@@ -779,11 +770,14 @@ function countClearCells(toClear) {
 }
 
 function clearCells(toClear) {
+  const cleared = [];
   for (const key of toClear) {
     const [r, c] = key.split(',').map(Number);
+    cleared.push({ row: r, col: c });
     game.board.cells[r][c] = makeEmptyCell();
   }
   invalidatePowerRects();
+  return cleared;
 }
 
 function chainBonusFor(chainIndex) {
@@ -834,23 +828,28 @@ function addBanner(text, life = 700) {
   game.fx.banners.push({ text, life, ttl: life });
 }
 
-function triggerClearFx(total, chainIndex) {
+function triggerClearFx(cleared, triggers, chainIndex) {
+  const total = cleared.length;
   game.fx.hitstop = Math.max(game.fx.hitstop, chainIndex >= 2 ? 75 : 45);
   game.fx.shake = Math.min(14, game.fx.shake + 2 + chainIndex * 1.4 + total * 0.1);
-  game.fx.waves.push({
-    cx: view.boardLeft + view.boardWidth / 2,
-    cy: view.boardTop + view.boardHeight / 2,
-    life: 420,
-    ttl: 420,
-    maxR: 190,
-  });
+  for (const { row, col } of triggers) {
+    game.fx.waves.push({
+      cx: cellToX(col) + view.cellSize / 2,
+      cy: cellToY(row) + view.cellSize / 2,
+      life: 420,
+      ttl: 420,
+      maxR: 190,
+    });
+  }
   const particleCount = Math.min(50, 8 + total * 3 + chainIndex * 4);
   for (let i = 0; i < particleCount; i++) {
+    // Spread the capped particle budget across all cleared regions.
+    const { row, col } = cleared[Math.floor(i * total / particleCount)];
     const ang = game.rng.next() * Math.PI * 2;
     const speed = 0.03 + game.rng.next() * 0.12;
     game.fx.particles.push({
-      x: view.boardLeft + view.boardWidth * (0.2 + game.rng.next() * 0.6),
-      y: view.boardTop + view.boardHeight * (0.2 + game.rng.next() * 0.6),
+      x: cellToX(col) + view.cellSize * (0.25 + game.rng.next() * 0.5),
+      y: cellToY(row) + view.cellSize * (0.25 + game.rng.next() * 0.5),
       vx: Math.cos(ang) * speed,
       vy: Math.sin(ang) * speed,
       life: 420 + game.rng.int(240),
@@ -1022,7 +1021,7 @@ function resolveBoard(dt) {
   if (game.pendingDiamond && game.pendingDiamond.type === 'TRIGGER') {
     const toClear = collectColorClear(game.pendingDiamond.color, game.pendingDiamond);
     const counts = countClearCells(toClear);
-    clearCells(toClear);
+    const cleared = clearCells(toClear);
     clearPowerRects();
     const totalCleared = counts.normal + counts.crash + counts.power + counts.diamond + counts.garbage;
     const chainIndex = resolve.chainIndex;
@@ -1035,7 +1034,7 @@ function resolveBoard(dt) {
     sfx.play(BANK_PUZZLEPUNCHER, 'diamond', { cleared: totalCleared, chain: chainIndex, chainIndex });
     sfx.play(BANK_PUZZLEPUNCHER, 'clear', { cleared: totalCleared, chain: chainIndex, chainIndex });
     scoreEvent(counts, chainIndex, true);
-    triggerClearFx(totalCleared, chainIndex);
+    triggerClearFx(cleared, [game.pendingDiamond], chainIndex);
     applyPressureRelief(counts, chainIndex);
     game.pendingDiamond = null;
     resolve.resolved = true;
@@ -1050,7 +1049,7 @@ function resolveBoard(dt) {
   if (triggers.length > 0) {
     const toClear = collectCrashClear(triggers);
     const counts = countClearCells(toClear);
-    clearCells(toClear);
+    const cleared = clearCells(toClear);
     clearPowerRects();
     const totalCleared = counts.normal + counts.crash + counts.power + counts.diamond + counts.garbage;
     const chainIndex = resolve.chainIndex;
@@ -1062,7 +1061,7 @@ function resolveBoard(dt) {
     }
     sfx.play(BANK_PUZZLEPUNCHER, 'clear', { cleared: totalCleared, chain: chainIndex, chainIndex });
     scoreEvent(counts, chainIndex, false);
-    triggerClearFx(totalCleared, chainIndex);
+    triggerClearFx(cleared, triggers, chainIndex);
     applyPressureRelief(counts, chainIndex);
     resolve.resolved = true;
     resolve.chainIndex += 1;
@@ -1128,8 +1127,8 @@ function updateFx(dt) {
       game.fx.particles.splice(i, 1);
       continue;
     }
-    p.x += p.vx * dt;
-    p.y += p.vy * dt;
+    p.x += p.vx * dt * RESOLUTION;
+    p.y += p.vy * dt * RESOLUTION;
     p.vy += 0.00009 * dt;
   }
 
@@ -1165,7 +1164,7 @@ function stepGame(dt) {
     game.input.clearPressed();
     return;
   }
-  if (game.paused) {
+  if (game.paused || isSettingsOpen()) {
     game.input.clearPressed();
     return;
   }
@@ -1209,8 +1208,8 @@ function setupView() {
     view.boardLeft,
     view.boardTop + view.boardHeight
   );
-  view.boardBgGrad.addColorStop(0, '#0b2b1f');
-  view.boardBgGrad.addColorStop(1, '#071b13');
+  view.boardBgGrad.addColorStop(0, '#030d1c');
+  view.boardBgGrad.addColorStop(1, '#061628');
   if (!view.staticLayer) {
     view.staticLayer = document.createElement('canvas');
     view.staticCtx = view.staticLayer.getContext('2d');
@@ -1234,134 +1233,63 @@ function rebuildStaticBoardLayer() {
   const sctx = view.staticCtx;
   sctx.clearRect(0, 0, view.staticLayer.width, view.staticLayer.height);
 
+  const { boardLeft, boardTop, boardWidth, boardHeight, cellSize } = view;
+  roundRect(sctx, boardLeft, boardTop, boardWidth, boardHeight, 16 * RESOLUTION);
   sctx.fillStyle = view.boardBgGrad;
-  roundRect(sctx, view.boardLeft, view.boardTop, view.boardWidth, view.boardHeight, 16);
   sctx.fill();
-
-  sctx.strokeStyle = 'rgba(255, 255, 255, 0.08)';
-  sctx.lineWidth = 2;
-  roundRect(sctx, view.boardLeft, view.boardTop, view.boardWidth, view.boardHeight, 16);
+  sctx.strokeStyle = '#ffffff39';
+  sctx.lineWidth = 1.5 * RESOLUTION;
   sctx.stroke();
-
-  sctx.strokeStyle = 'rgba(255, 255, 255, 0.05)';
-  sctx.lineWidth = 1;
-  for (let c = 1; c < W; c++) {
-    const x = view.boardLeft + c * view.cellSize;
-    sctx.beginPath();
-    sctx.moveTo(x, view.boardTop);
-    sctx.lineTo(x, view.boardTop + view.boardHeight);
-    sctx.stroke();
+  sctx.save();
+  sctx.clip();
+  sctx.fillStyle = '#ffffff05';
+  for (let c = 0; c < W; c += 2) {
+    sctx.fillRect(view.colX[c], boardTop, cellSize, boardHeight);
   }
+  sctx.fillStyle = '#ffffff30';
   for (let r = 1; r < H; r++) {
-    const y = view.boardTop + r * view.cellSize;
-    sctx.beginPath();
-    sctx.moveTo(view.boardLeft, y);
-    sctx.lineTo(view.boardLeft + view.boardWidth, y);
-    sctx.stroke();
+    for (let c = 1; c < W; c++) {
+      sctx.beginPath();
+      sctx.arc(view.colX[c], boardTop + r * cellSize, RESOLUTION, 0, Math.PI * 2);
+      sctx.fill();
+    }
   }
-
-  sctx.save();
-  sctx.globalAlpha = 0.35;
-  sctx.fillStyle = '#000000';
-  sctx.fillRect(view.boardLeft, view.boardTop, view.boardWidth, view.cellSize);
+  sctx.fillRect(boardLeft, boardTop + cellSize, boardWidth, RESOLUTION);
+  sctx.translate(view.colX[SPAWN_COL] + cellSize / 2, boardTop + cellSize / 2);
+  sctx.scale(RESOLUTION, RESOLUTION);
+  sctx.strokeStyle = '#5dfbec';
+  sctx.lineWidth = 2.5;
+  sctx.lineCap = 'round';
+  sctx.stroke(new Path2D('M-6 -2 L0 2 L6 -2'));
   sctx.restore();
-
-  sctx.save();
-  sctx.globalAlpha = 0.12;
-  sctx.fillStyle = '#ffffff';
-  sctx.fillRect(
-    view.boardLeft + SPAWN_COL * view.cellSize,
-    view.boardTop,
-    view.cellSize,
-    view.cellSize
-  );
-  sctx.restore();
-
   view.staticDirty = false;
-}
-
-function drawCell(ctxRef, cell, col, row) {
-  const x = cellToX(col);
-  const yBase = cellToY(row);
-  const s = view.cellSize;
-  const bounceOffset = Math.sin((1 - cell.bounce) * Math.PI) * cell.bounce * 5;
-  const y = yBase - bounceOffset;
-  if (cell.kind === Kind.DIAMOND) {
-    drawDiamond(ctxRef, x, y, s);
-    return;
-  }
-  if (cell.kind === Kind.GARBAGE) {
-    const tintPalette = PALETTE[cell.color] || PALETTE.X;
-    drawGemFill(ctxRef, x, y, s, tintPalette, {
-      face: true,
-      faceVariant: cell.face,
-      shinePhase: cell.shine + game.fx.phase,
-    });
-    // Counter gems should read as gray while still hinting their hidden color.
-    ctxRef.save();
-    ctxRef.globalAlpha = 0.48;
-    ctxRef.fillStyle = '#6b7280';
-    roundRect(ctxRef, x + 1, y + 1, s - 2, s - 2, s * 0.2);
-    ctxRef.fill();
-    ctxRef.restore();
-    drawGemBorder(ctxRef, x, y, s, PALETTE.X.stroke);
-    drawGarbageOverlay(ctxRef, x, y, s);
-    drawCounterNumber(ctxRef, x, y, s, cell.counter ?? 0);
-    return;
-  }
-  if (!cell.color) return;
-  const palette = PALETTE[cell.color];
-  if (cell.powerRectId > 0) {
-    const powerPalette = {
-      base: palette.light,
-      light: '#ffffff',
-      dark: palette.base,
-      stroke: palette.stroke,
-    };
-    drawGemFill(ctxRef, x, y, s, powerPalette, {
-      highlight: false,
-    });
-    const edges = {
-      top: !(row < H - 1 && game.board.cells[row + 1][col].powerRectId === cell.powerRectId),
-      bottom: !(row > 0 && game.board.cells[row - 1][col].powerRectId === cell.powerRectId),
-      left: !(col > 0 && game.board.cells[row][col - 1].powerRectId === cell.powerRectId),
-      right: !(col < W - 1 && game.board.cells[row][col + 1].powerRectId === cell.powerRectId),
-    };
-    drawPowerEdges(ctxRef, x, y, s, edges, palette.stroke);
-  } else {
-    drawGemFill(ctxRef, x, y, s, palette, {
-      face: true,
-      faceVariant: cell.face,
-      shinePhase: cell.shine + game.fx.phase,
-    });
-    drawGemBorder(ctxRef, x, y, s, palette.stroke);
-  }
-  if (cell.kind === Kind.CRASH) {
-    drawCrashOverlay(ctxRef, x, y, s);
-  }
 }
 
 function drawPowerRectsComposite() {
   if (!game.powerRects || game.powerRects.size === 0) return;
   const s = view.cellSize;
   for (const rect of game.powerRects.values()) {
-    const palette = PALETTE[rect.color];
-    if (!palette) continue;
     const x = cellToX(rect.c0);
     const y = cellToY(rect.r1);
     const w = (rect.c1 - rect.c0 + 1) * s;
     const h = (rect.r1 - rect.r0 + 1) * s;
-    drawPowerRectGloss(ctx, x, y, w, h, palette, game.fx.phase);
+    ctx.save();
+    if (rect.r1 >= VISIBLE_H) ctx.globalAlpha = 0.6;
+    drawPowerGem(ctx, rect.color, x, y, w, h, s, game.fx.phase);
+    ctx.restore();
   }
 }
+
+const shard = new Path2D('M0 -1.5 L1 0.8 L-0.8 1Z');
+const glint = new Path2D('M0 -2 Q0.2 -0.2 2 0 Q0.2 0.2 0 2 Q-0.2 0.2 -2 0 Q-0.2 -0.2 0 -2Z');
 
 function drawEffects() {
   for (const wave of game.fx.waves) {
     const t = 1 - wave.life / wave.ttl;
-    const radius = wave.maxR * t;
+    const radius = wave.maxR * t * RESOLUTION;
     ctx.save();
-    ctx.strokeStyle = `rgba(250, 204, 21, ${0.42 * (1 - t)})`;
-    ctx.lineWidth = 2 + 4 * (1 - t);
+    ctx.strokeStyle = `rgba(93, 251, 236, ${0.42 * (1 - t)})`;
+    ctx.lineWidth = (2 + 4 * (1 - t)) * RESOLUTION;
     ctx.beginPath();
     ctx.arc(wave.cx, wave.cy, radius, 0, Math.PI * 2);
     ctx.stroke();
@@ -1373,7 +1301,11 @@ function drawEffects() {
     ctx.save();
     ctx.globalAlpha = a;
     ctx.fillStyle = p.color;
-    ctx.fillRect(p.x, p.y, p.size, p.size);
+    const scale = p.size * RESOLUTION;
+    ctx.translate(p.x, p.y);
+    ctx.rotate(p.size + a * Math.PI);
+    ctx.scale(scale, scale);
+    ctx.fill(p.size > 3.5 ? shard : glint);
     ctx.restore();
   }
 
@@ -1394,10 +1326,10 @@ function drawEffects() {
     ctx.globalAlpha = Math.max(0, alpha);
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.lineWidth = 5;
+    ctx.lineWidth = 5 * RESOLUTION;
     ctx.strokeStyle = 'rgba(7, 11, 20, 0.75)';
-    ctx.fillStyle = '#fef08a';
-    ctx.font = '900 30px Trebuchet MS, Segoe UI, sans-serif';
+    ctx.fillStyle = '#5dfbec';
+    ctx.font = '900 60px Trebuchet MS, Segoe UI, sans-serif';
     ctx.strokeText(b.text, view.boardLeft + view.boardWidth / 2, y);
     ctx.fillText(b.text, view.boardLeft + view.boardWidth / 2, y);
     ctx.restore();
@@ -1409,7 +1341,7 @@ function drawBoard(alpha) {
   const shakeX = (game.rng.next() * 2 - 1) * game.fx.shake;
   const shakeY = (game.rng.next() * 2 - 1) * game.fx.shake * 0.7;
   ctx.save();
-  ctx.translate(shakeX, shakeY);
+  ctx.translate(shakeX * RESOLUTION, shakeY * RESOLUTION);
   if (view.staticDirty) rebuildStaticBoardLayer();
   if (view.staticLayer) ctx.drawImage(view.staticLayer, 0, 0);
 
@@ -1417,84 +1349,20 @@ function drawBoard(alpha) {
     const y = view.rowY[r];
     for (let c = 0; c < W; c++) {
       const cell = game.board.cells[r][c];
-      if (cell.kind === Kind.EMPTY) continue;
-      const overflow = r >= VISIBLE_H;
-      if (overflow) ctx.globalAlpha = 0.6;
-      const x = view.colX[c];
-      const s = view.cellSize;
-      const bounceOffset = Math.sin((1 - cell.bounce) * Math.PI) * cell.bounce * 5;
-      const yCell = y - bounceOffset;
-      if (cell.kind === Kind.DIAMOND) {
-        drawDiamond(ctx, x, yCell, s);
-      } else if (cell.kind === Kind.GARBAGE) {
-        const tintPalette = PALETTE[cell.color] || PALETTE.X;
-        drawGemFill(ctx, x, yCell, s, tintPalette, {
-          face: true,
-          faceVariant: cell.face,
-          shinePhase: cell.shine + game.fx.phase,
-        });
-        ctx.save();
-        ctx.globalAlpha = 0.48;
-        ctx.fillStyle = '#6b7280';
-        roundRect(ctx, x + 1, yCell + 1, s - 2, s - 2, s * 0.2);
-        ctx.fill();
-        ctx.restore();
-        drawGemBorder(ctx, x, yCell, s, PALETTE.X.stroke);
-        drawGarbageOverlay(ctx, x, yCell, s);
-        drawCounterNumber(ctx, x, yCell, s, cell.counter ?? 0);
-      } else if (cell.color) {
-        const palette = PALETTE[cell.color];
-        if (cell.powerRectId > 0) {
-          const powerPalette = {
-            base: palette.light,
-            light: '#ffffff',
-            dark: palette.base,
-            stroke: palette.stroke,
-          };
-          drawGemFill(ctx, x, yCell, s, powerPalette, { highlight: false });
-          const edges = {
-            top: !(r < H - 1 && game.board.cells[r + 1][c].powerRectId === cell.powerRectId),
-            bottom: !(r > 0 && game.board.cells[r - 1][c].powerRectId === cell.powerRectId),
-            left: !(c > 0 && game.board.cells[r][c - 1].powerRectId === cell.powerRectId),
-            right: !(c < W - 1 && game.board.cells[r][c + 1].powerRectId === cell.powerRectId),
-          };
-          drawPowerEdges(ctx, x, yCell, s, edges, palette.stroke);
-        } else {
-          drawGemFill(ctx, x, yCell, s, palette, {
-            face: true,
-            faceVariant: cell.face,
-            shinePhase: cell.shine + game.fx.phase,
-          });
-          drawGemBorder(ctx, x, yCell, s, palette.stroke);
-        }
-        if (cell.kind === Kind.CRASH) drawCrashOverlay(ctx, x, yCell, s);
-      }
-      if (overflow) ctx.globalAlpha = 1;
+      // Merged cells are painted once as a single crystal below.
+      if (cell.kind === Kind.EMPTY || cell.powerRectId > 0) continue;
+      const bounce = Math.sin((1 - cell.bounce) * Math.PI) * cell.bounce * 5 * RESOLUTION;
+      ctx.globalAlpha = r >= VISIBLE_H ? 0.6 : 1;
+      drawGem(ctx, cell, view.colX[c], y - bounce, view.cellSize, game.fx.phase);
     }
   }
+  ctx.globalAlpha = 1;
   drawPowerRectsComposite();
 
   if (game.active) {
-    const fallAlpha = getFallAlpha(alpha);
-    const cells = pieceCells(game.active);
-    for (const cell of cells) {
-      const x = cellToX(cell.col);
-      const y = cellToY(cell.row) + fallAlpha * view.cellSize;
-      const s = view.cellSize;
-      if (cell.gem.kind === Kind.DIAMOND) {
-        drawDiamond(ctx, x, y, s);
-      } else {
-        const palette = PALETTE[cell.gem.color];
-        drawGemFill(ctx, x, y, s, palette, {
-          face: true,
-          faceVariant: (cell.row + cell.col) & 3,
-          shinePhase: game.fx.phase,
-        });
-        drawGemBorder(ctx, x, y, s, palette.stroke);
-        if (cell.gem.kind === Kind.CRASH) {
-          drawCrashOverlay(ctx, x, y, s);
-        }
-      }
+    const offset = getFallAlpha(alpha) * view.cellSize;
+    for (const cell of pieceCells(game.active)) {
+      drawGem(ctx, cell.gem, cellToX(cell.col), cellToY(cell.row) + offset, view.cellSize, game.fx.phase);
     }
   }
 
@@ -1505,7 +1373,7 @@ function drawBoard(alpha) {
     ctx.fillRect(view.boardLeft, view.boardTop, view.boardWidth, view.boardHeight);
     ctx.globalAlpha = 1;
     ctx.fillStyle = '#f8fafc';
-    ctx.font = '700 22px Trebuchet MS, Segoe UI, sans-serif';
+    ctx.font = '700 44px Trebuchet MS, Segoe UI, sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     const label = game.state === GameState.GAME_OVER ? 'Game Over' : 'Paused';
@@ -1520,26 +1388,11 @@ function drawBoard(alpha) {
 function drawPreviewPiece(ctxRef, canvasRef, spec) {
   ctxRef.clearRect(0, 0, canvasRef.width, canvasRef.height);
   if (!spec) return;
-  const size = 32;
-  const centerX = canvasRef.width / 2;
-  const centerY = canvasRef.height / 2 + 8;
-  const gems = [{ gem: spec.a, idx: 0 }, { gem: spec.b, idx: 1 }];
-  gems.forEach((item, i) => {
-    const x = centerX - size / 2;
-    const y = centerY - size / 2 - i * size;
-    if (item.gem.kind === Kind.DIAMOND) {
-      drawDiamond(ctxRef, x, y, size);
-    } else {
-      const palette = PALETTE[item.gem.color];
-      drawGemFill(ctxRef, x, y, size, palette, {
-        face: true,
-        faceVariant: (item.idx + i) & 3,
-        shinePhase: game.fx.phase,
-      });
-      drawGemBorder(ctxRef, x, y, size, palette.stroke);
-      if (item.gem.kind === Kind.CRASH) drawCrashOverlay(ctxRef, x, y, size);
-    }
-  });
+  const size = canvasRef === nextCanvas ? 80 : 62;
+  const x = (canvasRef.width - size) / 2;
+  const y = canvasRef.height / 2;
+  drawGem(ctxRef, spec.b, x, y - size, size, game.fx.phase);
+  drawGem(ctxRef, spec.a, x, y, size, game.fx.phase);
 }
 
 function drawNextPiece() {
@@ -1605,8 +1458,34 @@ function loop() {
   requestAnimationFrame(frame);
 }
 
+function isSettingsOpen() {
+  return settingsModal && !settingsModal.classList.contains('hidden');
+}
+
+function syncSettingsUI() {
+  if (touchModeSelect) touchModeSelect.value = controls.getTouchMode();
+}
+
+function applySettingsFromUI() {
+  if (touchModeSelect) controls.setTouchMode(touchModeSelect.value);
+  syncSettingsUI();
+}
+
+function openSettings() {
+  controls.clear();
+  syncSettingsUI();
+  settingsModal.classList.remove('hidden');
+  settingsToggle.setAttribute('aria-expanded', 'true');
+}
+
+function closeSettings() {
+  settingsModal.classList.add('hidden');
+  settingsToggle.setAttribute('aria-expanded', 'false');
+}
+
 const controls = initFallingControls({
   canvas, game, view, GameState, togglePause, newGame, unlockAudio,
+  isSettingsOpen,
   clockwise: 'rotateCW',
   counterclockwise: 'rotateCCW',
   move(dc) {
@@ -1621,18 +1500,37 @@ const controls = initFallingControls({
 
 newBtn.addEventListener('click', () => newGame());
 pauseBtn.addEventListener('click', () => togglePause());
+settingsToggle.addEventListener('click', () => openSettings());
+settingsClose.addEventListener('click', () => closeSettings());
+settingsCancel.addEventListener('click', () => closeSettings());
+settingsModal.addEventListener('click', (ev) => {
+  if (ev.target === settingsModal) closeSettings();
+});
+settingsApply.addEventListener('click', () => {
+  applySettingsFromUI();
+  closeSettings();
+});
+document.addEventListener('keydown', (ev) => {
+  if (ev.key === 'Escape' && isSettingsOpen()) {
+    closeSettings();
+    ev.preventDefault();
+  }
+});
 document.addEventListener('pointerdown', unlockAudio, { once: true });
 
 setupView();
+syncSettingsUI();
 initGameShell({
   shellEl: '.puzzle-wrap',
   surfaceEl: '#puzzle-surface',
   canvasEl: canvas,
-  baseWidth: canvas.width,
-  baseHeight: canvas.height,
+  baseWidth: canvas.width / RESOLUTION,
+  baseHeight: canvas.height / RESOLUTION,
 
   mode: 'fractional',
   fit: 'css',
+  autoScroll: false,
+  viewportPadding: 104,
   onResize: setupView,
 });
 newGame();

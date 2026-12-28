@@ -1,8 +1,7 @@
 import { initFallingControls } from './falling_controls.js';
 import { SfxEngine } from './sfx_engine.js';
 import { BANK_PILLPOPPER } from './sfx_bank_pill_popper.js';
-import { roundRect } from './rendering_engine.js';
-import { drawSegment, drawVirus } from './pill_popper_sprite.js';
+import { drawBurst, drawCapsule, drawVirus } from './pill_popper_sprite.js';
 import { initGameShell } from './game-shell.js';
 
 const W = 8;
@@ -44,11 +43,8 @@ const ORIENT_OFFSETS = [
   { a: { dr: 0, dc: 0 }, b: { dr: 1, dc: 0 } },
 ];
 
-const PALETTE = {
-  R: { base: '#ef4444', light: '#fecaca', dark: '#b91c1c' },
-  B: { base: '#3b82f6', light: '#bfdbfe', dark: '#1d4ed8' },
-  Y: { base: '#facc15', light: '#fef3c7', dark: '#d97706' },
-};
+const RESOLUTION = 2;
+const BURST_MS = 440;
 
 const COLOR_KEYS = ['Y', 'R', 'B'];
 const COLOR_TO_INDEX = { Y: 0, R: 1, B: 2 };
@@ -120,6 +116,7 @@ const settingsApply = document.getElementById('settings-apply');
 const settingsCancel = document.getElementById('settings-cancel');
 const speedSelect = document.getElementById('speed');
 const startStageInput = document.getElementById('start-stage');
+const touchModeSelect = document.getElementById('touch-mode');
 const newBtn = document.getElementById('new-game');
 const pauseBtn = document.getElementById('pause');
 
@@ -127,6 +124,9 @@ const sfx = new SfxEngine({ master: 0.6 });
 let audioUnlocked = false;
 
 const view = {
+  time: 0,
+  bursts: [],
+  bottle: document.createElement('canvas'),
   cellSize: 32,
   boardLeft: 0,
   boardTop: 0,
@@ -189,6 +189,7 @@ function syncSettingsUI(next) {
     startStageInput.max = String(MAX_START_STAGE + 1);
     startStageInput.value = String(next.startStage + 1);
   }
+  if (touchModeSelect) touchModeSelect.value = controls.getTouchMode();
 }
 
 function applySettingsFromUI() {
@@ -198,10 +199,12 @@ function applySettingsFromUI() {
     speed: speedSelect.value,
     startStage: startStageIndex,
   });
+  const gameChanged = next.speed !== settings.speed || next.startStage !== settings.startStage;
+  if (touchModeSelect) controls.setTouchMode(touchModeSelect.value);
   settings = next;
   saveSettings(settings);
   syncSettingsUI(settings);
-  newGame();
+  if (gameChanged) newGame();
   return true;
 }
 
@@ -653,6 +656,7 @@ function clearCells(board, clearSet) {
     const c = k % 100;
     const cell = board.get(r, c);
     if (!cell || cell.kind === Kind.EMPTY) continue;
+    view.bursts.push({ row: r, col: c, color: cell.color, start: view.time });
     if (cell.kind === Kind.VIRUS) clearedViruses += 1;
     board.set(r, c, makeEmptyCell());
   }
@@ -860,6 +864,7 @@ function generateViruses(count) {
 }
 
 function startStage(level) {
+  view.bursts.length = 0;
   resetBoard();
   game.active = null;
   game.pillId = 1;
@@ -911,17 +916,16 @@ function updateHud() {
 
 function setupView() {
   const pad = 16;
-  const cell = Math.floor(
-    Math.min(
-      (canvas.width - pad * 2) / W,
-      (canvas.height - pad * 2) / VISIBLE_H
-    )
-  );
-  view.cellSize = Math.max(8, cell);
+  const cell = Math.floor(Math.min(
+    (canvas.width / RESOLUTION - pad * 2) / W,
+    (canvas.height / RESOLUTION - pad * 2) / VISIBLE_H
+  ));
+  view.cellSize = Math.max(8, cell) * RESOLUTION;
   view.boardWidth = W * view.cellSize;
   view.boardHeight = VISIBLE_H * view.cellSize;
   view.boardLeft = Math.floor((canvas.width - view.boardWidth) / 2);
   view.boardTop = Math.floor((canvas.height - view.boardHeight) / 2);
+  drawBottle();
 }
 
 function cellToX(col) {
@@ -932,48 +936,52 @@ function cellToY(row) {
   return view.boardTop + (VISIBLE_H - 1 - row) * view.cellSize;
 }
 
-function drawBoard(alpha) {
-  ctx.clearRect(0, 0, canvas.width, canvas.height);
-
-  const bg = ctx.createLinearGradient(view.boardLeft, view.boardTop, view.boardLeft, view.boardTop + view.boardHeight);
-  bg.addColorStop(0, '#121a2d');
-  bg.addColorStop(1, '#0b1326');
-  ctx.fillStyle = bg;
-  roundRect(ctx, view.boardLeft, view.boardTop, view.boardWidth, view.boardHeight, 14, {
-    tl: true,
-    tr: true,
-    br: true,
-    bl: true,
-  });
-  ctx.fill();
-
-  ctx.strokeStyle = 'rgba(255, 255, 255, 0.08)';
-  ctx.lineWidth = 2;
-  roundRect(ctx, view.boardLeft, view.boardTop, view.boardWidth, view.boardHeight, 14, {
-    tl: true,
-    tr: true,
-    br: true,
-    bl: true,
-  });
-  ctx.stroke();
-
-  ctx.strokeStyle = 'rgba(255, 255, 255, 0.05)';
-  ctx.lineWidth = 1;
-  for (let c = 1; c < W; c++) {
-    const x = view.boardLeft + c * view.cellSize;
-    ctx.beginPath();
-    ctx.moveTo(x, view.boardTop);
-    ctx.lineTo(x, view.boardTop + view.boardHeight);
-    ctx.stroke();
+function drawBottle() {
+  const { bottle, cellSize, boardLeft, boardTop, boardWidth, boardHeight } = view;
+  bottle.width = canvas.width;
+  bottle.height = canvas.height;
+  const c = bottle.getContext('2d');
+  c.translate(boardLeft, boardTop);
+  c.scale(RESOLUTION, RESOLUTION);
+  const w = boardWidth / RESOLUTION;
+  const h = boardHeight / RESOLUTION;
+  const s = cellSize / RESOLUTION;
+  function box(x, y, width, height, radius, fill, edge) {
+    c.beginPath();
+    c.roundRect(x, y, width, height, radius);
+    c.fillStyle = fill;
+    c.fill();
+    if (edge) {
+      c.lineWidth = 1.4;
+      c.strokeStyle = edge;
+      c.stroke();
+    }
+  }
+  box(-5, -5, w + 10, h + 10, 22, '#ffffff0a', '#5dfbec5c');
+  box(0, 0, w, h, 17, '#030d1c', '#ffffff38');
+  c.save();
+  c.clip();
+  for (let col = 0; col < W; col += 2) {
+    box(col * s, 0, s, h, 6, '#ffffff05');
   }
   for (let r = 1; r < VISIBLE_H; r++) {
-    const y = view.boardTop + r * view.cellSize;
-    ctx.beginPath();
-    ctx.moveTo(view.boardLeft, y);
-    ctx.lineTo(view.boardLeft + view.boardWidth, y);
-    ctx.stroke();
+    for (let col = 1; col < W; col++) {
+      box(col * s - 1, r * s - 1, 2, 2, 1, '#ffffff30');
+    }
   }
+  c.restore();
+  for (let r = 1; r < VISIBLE_H; r += 2) {
+    box(-4, h - (r + 0.5) * s, r % 4 === 3 ? 8 : 4, 1.6, 1, '#5dfbec99');
+  }
+  box(w / 2 - 40, -12, 80, 9, 4, '#103644', '#5dfbecad');
+  box(w / 2 - 32, -10, 64, 1.8, 1, '#ffffff70');
+}
 
+function drawBoard(alpha) {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  ctx.drawImage(view.bottle, 0, 0);
+  const s = view.cellSize;
+  const time = view.time / 1000;
   for (let r = 0; r < VISIBLE_H; r++) {
     for (let c = 0; c < W; c++) {
       const cell = game.board.get(r, c);
@@ -981,24 +989,31 @@ function drawBoard(alpha) {
       const x = cellToX(c);
       const y = cellToY(r);
       if (cell.kind === Kind.VIRUS) {
-        drawVirus(ctx, x, y, view.cellSize, cell.color, PALETTE);
-      } else {
-        drawSegment(ctx, x, y, view.cellSize, cell.color, cell.link, PALETTE);
+        drawVirus(ctx, x, y, s, cell.color, time);
+      } else if (!cell.link) {
+        drawCapsule(ctx, x + s / 2, y + s / 2, s, cell.color, null, false, time);
+      } else if (cell.link === Link.R || cell.link === Link.U) {
+        // Draw the continuous shell once, from its left or bottom half.
+        const vertical = cell.link === Link.U;
+        const other = vertical ? game.board.get(r + 1, c) : game.board.get(r, c + 1);
+        drawCapsule(ctx, x + (vertical ? s / 2 : s), y + (vertical ? 0 : s / 2),
+          s, cell.color, other.color, vertical, time);
       }
     }
   }
 
   if (game.active) {
-    const offset = getFallOffset(alpha);
-    const cells = activeCells(game.active);
-    for (const cell of cells) {
-      if (cell.r < 0 || cell.r >= VISIBLE_H) continue;
-      const x = cellToX(cell.c);
-      const y = cellToY(cell.r) + offset;
-      const { aLink, bLink } = linksForOrient(game.active.orient);
-      const link = cell.which === 'A' ? aLink : bLink;
-      drawSegment(ctx, x, y, view.cellSize, cell.color, link, PALETTE);
-    }
+    const [a, b] = activeCells(game.active);
+    const vertical = a.c === b.c;
+    const reversed = vertical ? a.r > b.r : a.c > b.c;
+    const cx = cellToX((a.c + b.c) / 2) + s / 2;
+    const cy = cellToY((a.r + b.r) / 2) + s / 2 + getFallOffset(alpha);
+    drawCapsule(ctx, cx, cy, s, reversed ? b.color : a.color, reversed ? a.color : b.color, vertical, time);
+  }
+
+  for (const burst of view.bursts) {
+    drawBurst(ctx, cellToX(burst.col) + s / 2, cellToY(burst.row) + s / 2, s,
+      burst.color, (view.time - burst.start) / BURST_MS);
   }
 
   if (game.paused || game.state === GameState.GAME_OVER || game.state === GameState.STAGE_CLEAR) {
@@ -1008,7 +1023,7 @@ function drawBoard(alpha) {
     ctx.fillRect(view.boardLeft, view.boardTop, view.boardWidth, view.boardHeight);
     ctx.globalAlpha = 1;
     ctx.fillStyle = '#f8fafc';
-    ctx.font = '700 20px Trebuchet MS, Segoe UI, sans-serif';
+    ctx.font = '700 40px Trebuchet MS, Segoe UI, sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     let label = 'Paused';
@@ -1022,11 +1037,8 @@ function drawBoard(alpha) {
 function drawNextCapsule() {
   nextCtx.clearRect(0, 0, nextCanvas.width, nextCanvas.height);
   if (!game.nextSpec) return;
-  const size = 32;
-  const x = nextCanvas.width / 2 - size;
-  const y = nextCanvas.height / 2 - size / 2;
-  drawSegment(nextCtx, x, y, size, game.nextSpec.aColor, Link.R, PALETTE);
-  drawSegment(nextCtx, x + size, y, size, game.nextSpec.bColor, Link.L, PALETTE);
+  drawCapsule(nextCtx, nextCanvas.width / 2, nextCanvas.height / 2, 88,
+    game.nextSpec.aColor, game.nextSpec.bColor, false, view.time / 1000);
 }
 
 function getFallOffset(alpha) {
@@ -1052,6 +1064,11 @@ function stepGame(dt) {
   if (game.paused || isSettingsOpen()) {
     game.input.clearPressed();
     return;
+  }
+
+  view.time += dt;
+  if (view.bursts.length) {
+    view.bursts = view.bursts.filter(burst => view.time - burst.start < BURST_MS);
   }
 
   if (game.state === GameState.STAGE_CLEAR) {
@@ -1153,8 +1170,10 @@ initGameShell({
   shellEl: '.pill-stage-area',
   surfaceEl: '#pill-surface',
   canvasEl: canvas,
-  baseWidth: canvas.width,
-  baseHeight: canvas.height,
+  baseWidth: canvas.width / RESOLUTION,
+  baseHeight: canvas.height / RESOLUTION,
+  autoScroll: false,
+  viewportPadding: 104,
   mode: 'fractional',
   fit: 'css',
   onResize: setupView,

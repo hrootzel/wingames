@@ -63,7 +63,7 @@ for (const [game, [selector, count, columns]] of Object.entries(games)) {
     await settings.tap();
     await expect(page.getByRole('dialog', { name: 'Settings' })).toBeVisible();
     await expect(picker).toHaveValue('geometric');
-    for (const style of ['classic', 'geometric']) {
+    for (const style of ['classic', 'masques', 'geometric']) {
       await picker.selectOption(style);
       expect(await labels()).toEqual(original);
       await expect(page.locator('.card:not([data-deck="' + style + '"])')).toHaveCount(0);
@@ -103,6 +103,26 @@ for (const [game, [selector, count, columns]] of Object.entries(games)) {
     expect(errors).toEqual([]);
   });
 }
+
+test('Masques renders a distinct two-way inline portrait for every court card', async ({ page }) => {
+  await page.goto('/tests/card_renderer.test.html');
+  const portraits = await page.evaluate(async () => {
+    const { CardRenderer, SUITS } = await import('/card_renderer.js');
+    const renderer = new CardRenderer({ deck: 'masques' });
+    const artwork = new Set();
+    for (const suit of SUITS) {
+      for (const value of [11, 12, 13]) {
+        const el = renderer.createCardElement({ suit, value, faceUp: true });
+        const [upper, lower] = el.querySelectorAll('.face-label svg > g');
+        if (lower.getAttribute('transform') !== 'rotate(180 102 140)' ||
+            upper.innerHTML !== lower.innerHTML) throw new Error(`Invalid portrait for ${value} ${suit}`);
+        artwork.add(upper.innerHTML);
+      }
+    }
+    return artwork.size;
+  });
+  expect(portraits).toBe(12);
+});
 
 test('pip symmetry, readable corners and three modes at the actual card width', async ({ page }) => {
   await page.goto('/tests/card_renderer.test.html');

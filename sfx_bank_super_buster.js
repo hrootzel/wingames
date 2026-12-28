@@ -167,4 +167,41 @@ export const BANK_SUPERBUSTER = {
     sfx.noise({ duration: 0.24, volume: 0.05, tint: 0.09, delay: 0.12 });
     sfx.tone({ freq: 98 * RAT.m2, type: 'triangle', duration: 0.22, volume: 0.045, delay: 0.2, slideTo: 70, slideMs: 0.2 });
   },
+  pickup: (sfx) => {
+    sfx.arp({ base: 523.25, ratios: [1, RAT.M3, RAT.P5, RAT.OCT], stepMs: 36, type: 'square', volume: 0.075, duration: 0.05 });
+  },
+  extraLife: (sfx) => {
+    sfx.arp({ base: 523.25, ratios: [1, RAT.M3, RAT.P5, RAT.OCT, RAT.OCT * RAT.M3, RAT.OCT * RAT.P5], stepMs: 48, type: 'square', volume: 0.09, duration: 0.065 });
+    cpStab(sfx, 1046.5, 0.28, 0.055);
+  },
+  freeze: (sfx) => {
+    sfx.arp({ base: 1180, ratios: [1, 0.88, 0.75, 0.62], stepMs: 40, type: 'triangle', volume: 0.085, duration: 0.08 });
+    sfx.tone({ freq: 1560, type: 'sine', duration: 0.24, volume: 0.055, delay: 0.04, slideTo: 920, slideMs: 0.22 });
+  },
+  slow: (sfx) => {
+    sfx.tone({ freq: 640, type: 'triangle', duration: 0.2, volume: 0.075, slideTo: 320, slideMs: 0.19 });
+    sfx.tone({ freq: 480, type: 'sine', duration: 0.18, volume: 0.05, delay: 0.06, slideTo: 240, slideMs: 0.17 });
+  },
+  dynamite: (sfx) => {
+    sfx.noise({ duration: 0.26, volume: 0.12, tint: 0.18 });
+    sfx.tone({ freq: 180, type: 'sawtooth', duration: 0.24, volume: 0.11, slideTo: 48, slideMs: 0.23 });
+    cpSnap(sfx, 0.03, 0.08);
+  },
+  shieldBreak: (sfx) => {
+    sfx.noise({ duration: 0.1, volume: 0.07, tint: 0.72 });
+    sfx.arp({ base: 980, ratios: [1, 0.8, 0.64], stepMs: 32, type: 'triangle', volume: 0.08, duration: 0.055 });
+  },
+  combo: (sfx, p = {}) => {
+    const step = clamp(Number(p.multiplier) || 2, 2, 8);
+    const base = 587.33 * (1 + (step - 2) * 0.1);
+    sfx.arp({ base, ratios: [1, RAT.P5, RAT.OCT], stepMs: 30, type: 'square', volume: 0.065, duration: 0.045 });
+  },
+  blockCrack: (sfx) => {
+    sfx.noise({ duration: 0.065, volume: 0.065, tint: 0.3 });
+    sfx.tone({ freq: 290, type: 'triangle', duration: 0.06, volume: 0.07, slideTo: 150, slideMs: 0.055 });
+  },
+  timeTick: (sfx) => {
+    sfx.tone({ freq: 880, type: 'square', duty: 0.18, duration: 0.035, volume: 0.045 });
+    sfx.tone({ freq: 660, type: 'square', duty: 0.18, duration: 0.03, volume: 0.03, delay: 0.04 });
+  },
 };

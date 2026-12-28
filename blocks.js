@@ -30,6 +30,7 @@ const size1Input = document.getElementById('size1');
 const size2Input = document.getElementById('size2');
 const size3Input = document.getElementById('size3');
 const size4Input = document.getElementById('size4');
+const touchModeSelect = document.getElementById('touch-mode');
 const newBtn = document.getElementById('new-game');
 const pauseBtn = document.getElementById('pause');
 
@@ -250,6 +251,7 @@ function syncSettingsUI(next) {
   size2Input.checked = next.enabledSizes[2];
   size3Input.checked = next.enabledSizes[3];
   size4Input.checked = next.enabledSizes[4];
+  if (touchModeSelect) touchModeSelect.value = controls.getTouchMode();
 }
 
 function makeRng(seed) {
@@ -975,10 +977,14 @@ function applySettingsFromUI() {
       4: size4Input.checked,
     },
   });
+  const gameChanged = next.w !== settings.w || next.h !== settings.h ||
+    next.showPreview !== settings.showPreview ||
+    [1, 2, 3, 4].some(n => next.enabledSizes[n] !== settings.enabledSizes[n]);
+  if (touchModeSelect) controls.setTouchMode(touchModeSelect.value);
   settings = next;
   saveSettings(settings);
   syncSettingsUI(settings);
-  startNewGame(settings);
+  if (gameChanged) startNewGame(settings);
   return true;
 }
 

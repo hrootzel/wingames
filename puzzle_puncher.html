@@ -9,12 +9,15 @@
   <link rel="stylesheet" href="puzzle_puncher.css">
   <link rel="stylesheet" href="falling_controls.css">
 </head>
-<body>
+<body class="puzzle-puncher">
   <div id="app">
     <header class="app-header">
       <div>
-        <h1>Puzzle Puncher</h1>
+        <h1>Puzzle <span>Puncher</span></h1>
         <p class="subtitle">Build power blocks, detonate crash gems, chase chains.</p>
+      </div>
+      <div class="settings">
+        <button id="settings-toggle" class="icon-button" aria-expanded="false" aria-controls="settings-modal" aria-label="Settings" title="Settings">Settings</button>
       </div>
     </header>
 
@@ -28,29 +31,28 @@
       <div class="puzzle-wrap gs-shell" style="--game-ar: 8 / 15;">
         <div class="puzzle-stage gs-stage">
           <div class="puzzle-surface gs-surface" id="puzzle-surface">
-            <canvas id="game-canvas" width="320" height="600" aria-label="Puzzle Puncher playfield"></canvas>
+            <canvas id="game-canvas" width="640" height="1200" aria-label="Puzzle Puncher playfield"></canvas>
           </div>
         </div>
 
         <div class="puzzle-panel gs-hud">
           <div class="panel-box" data-gs-snap="top" data-gs-fit="required" data-gs-no-zoom>
-            <h3>Next Pair</h3>
             <div class="preview-stack">
               <div class="preview-row">
                 <span class="preview-label">Next</span>
-                <canvas id="next-canvas" class="preview-canvas" width="120" height="92" aria-label="Next piece preview"></canvas>
+                <canvas id="next-canvas" class="preview-canvas" width="112" height="184" aria-label="Next piece preview"></canvas>
               </div>
               <div class="preview-row">
                 <span class="preview-label">Then</span>
-                <canvas id="next2-canvas" class="preview-canvas" width="120" height="92" aria-label="Second next piece preview"></canvas>
+                <canvas id="next2-canvas" class="preview-canvas" width="112" height="184" aria-label="Second next piece preview"></canvas>
               </div>
             </div>
           </div>
 
           <div class="panel-box" data-gs-snap="top" data-gs-fit="required">
-            <h3>Scoreboard</h3>
+            <h3>Score</h3>
             <div class="quick-stats">
-              <div>Score: <span id="score">0</span></div>
+              <div><span class="score-label">Score: </span><span id="score">0</span></div>
               <div>Chain: <span id="chain">-</span></div>
               <div>Level: <span id="level">1</span></div>
               <div>Pieces: <span id="pieces">0</span></div>
@@ -83,6 +85,30 @@
       to form power gems that score more. Diamonds appear every 25 pieces and clear a full color when they
       land on a gem.
     </p>
+  </div>
+
+  <div id="settings-modal" class="ms-modal hidden" role="dialog" aria-modal="true" aria-labelledby="settings-title">
+    <div class="ms-modal-card">
+      <header class="ms-modal-header">
+        <h2 id="settings-title">Settings</h2>
+        <button id="settings-close" class="icon-button" aria-label="Close settings">X</button>
+      </header>
+
+      <div class="ms-form">
+        <label class="ms-field">
+          <span>Touch Controls</span>
+          <select id="touch-mode">
+            <option value="gestures">Full-screen gestures</option>
+            <option value="split">Two-thumb split</option>
+          </select>
+        </label>
+      </div>
+
+      <div class="ms-actions">
+        <button id="settings-apply">Apply</button>
+        <button id="settings-cancel" class="secondary">Cancel</button>
+      </div>
+    </div>
   </div>
 
   <script type="module" src="puzzle_puncher.js"></script>

@@ -858,3 +858,173 @@ test('super buster: settings level pack selector reloads v2 pack', async ({ page
   await expect.poll(async () => (await page.locator('#status').textContent())?.trim()).toContain('Pack V2 Stage');
   await expect.poll(async () => (await page.evaluate(() => window.__superBusterDebug.getState().settings.levelPack))).toBe('v2');
 });
+
+test('super buster: shield grants invulnerability frames against continuous overlap', async ({ page }) => {
+  const pack = makePack({
+    id: 'LAB23',
+    name: 'Shield Iframe Lab',
+    timeLimitSec: 60,
+    geometry: { solids: [], ladders: [] },
+    balls: [{ size: 0, x: 40, y: 40, dir: 1 }],
+  });
+
+  await page.route('**/levels/levelpack_v1.json', async (route) => {
+    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(pack) });
+  });
+
+  await page.goto('/super_buster.html');
+  await expect.poll(async () => (await page.locator('#status').textContent())?.trim()).toContain('Shield Iframe Lab');
+
+  await page.evaluate(() => {
+    const s = window.__superBusterDebug.getState();
+    window.__superBusterDebug.setPlayer({ spawnGraceTimer: 0 });
+    window.__superBusterDebug.spawnPowerup('shield', s.player.x, s.player.y - 16);
+  });
+  await expect.poll(async () => (await page.evaluate(() => window.__superBusterDebug.getState().player.shieldCharges))).toBe(1);
+
+  // Move ball directly onto player and keep it overlapping across multiple physics frames
+  await page.evaluate(() => {
+    const p = window.__superBusterDebug.getState().player;
+    window.__superBusterDebug.setBall(0, { x: p.x, y: p.y - 14, vx: 0, vy: 0 });
+  });
+  await page.waitForTimeout(200);
+
+  const after = await page.evaluate(() => window.__superBusterDebug.getState());
+  expect(after.lives).toBe(3);
+  expect(after.player.shieldCharges).toBe(0);
+  expect(after.player.invulnTimer).toBeGreaterThan(0.5);
+});
+
+test('super buster: gun bullets break destructible platform and do not pass through solids', async ({ page }) => {
+  const pack = makePack({
+    id: 'LAB24',
+    name: 'Bullet Solid Lab',
+    timeLimitSec: 60,
+    geometry: {
+      solids: [{ x: 260, y: 220, w: 120, h: 12, kind: 'platform', destructible: true, hitPoints: 2 }],
+      ladders: [],
+    },
+    balls: [{ size: 0, x: 320, y: 120, dir: 1 }],
+  });
+
+  await page.route('**/levels/levelpack_v1.json', async (route) => {
+    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(pack) });
+  });
+
+  await page.goto('/super_buster.html');
+  await expect.poll(async () => (await page.locator('#status').textContent())?.trim()).toContain('Bullet Solid Lab');
+
+  await page.evaluate(() => {
+    const s = window.__superBusterDebug.getState();
+    window.__superBusterDebug.setPlayerX(320);
+    window.__superBusterDebug.setBall(0, { x: 40, y: 40, vx: 0, vy: 0 });
+    window.__superBusterDebug.spawnPowerup('gun', s.player.x, s.player.y - 16);
+  });
+  await expect.poll(async () => (await page.evaluate(() => window.__superBusterDebug.getState().player.weaponType))).toBe('gun');
+
+  await page.keyboard.down('Space');
+  await page.waitForTimeout(350);
+  await page.keyboard.up('Space');
+
+  await expect.poll(async () => {
+    const s = await page.evaluate(() => window.__superBusterDebug.getState());
+    return s.geometry.solids.length;
+  }).toBe(0);
+});
+
+test('super buster: upgraded weapon persists across stage clear', async ({ page }) => {
+  const pack = {
+    version: 1,
+    defaults: { timeLimitSec: 60 },
+    levels: [
+      {
+        id: 'P1',
+        name: 'Persist Stage 1',
+        timeLimitSec: 60,
+        geometry: { solids: [], ladders: [] },
+        balls: [{ size: 0, x: 320, y: 180, dir: 1 }],
+      },
+      {
+        id: 'P2',
+        name: 'Persist Stage 2',
+        timeLimitSec: 60,
+        geometry: { solids: [], ladders: [] },
+        balls: [{ size: 0, x: 100, y: 120, dir: 1 }],
+      },
+    ],
+  };
+
+  await page.route('**/levels/levelpack_v1.json', async (route) => {
+    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(pack) });
+  });
+
+  await page.goto('/super_buster.html');
+  await expect.poll(async () => (await page.locator('#status').textContent())?.trim()).toContain('Persist Stage 1');
+
+  await page.evaluate(() => {
+    const s = window.__superBusterDebug.getState();
+    window.__superBusterDebug.spawnPowerup('double', s.player.x, s.player.y - 16);
+  });
+  await expect.poll(async () => (await page.evaluate(() => window.__superBusterDebug.getState().player.weaponType))).toBe('double');
+
+  await page.evaluate(() => window.__superBusterDebug.clearBalls());
+  await expect.poll(async () => (await page.locator('#status').textContent())?.trim(), { timeout: 5000 }).toContain('Persist Stage 2');
+
+  const stage2 = await page.evaluate(() => window.__superBusterDebug.getState());
+  expect(stage2.levelIndex).toBe(1);
+  expect(stage2.player.weaponType).toBe('double');
+});
+
+test('super buster: dynamite cascades large bubbles down to size 0', async ({ page }) => {
+  const pack = makePack({
+    id: 'LAB25',
+    name: 'Dynamite Cascade Lab',
+    timeLimitSec: 60,
+    geometry: { solids: [], ladders: [] },
+    balls: [{ size: 3, x: 320, y: 140, dir: 1 }],
+  });
+
+  await page.route('**/levels/levelpack_v1.json', async (route) => {
+    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(pack) });
+  });
+
+  await page.goto('/super_buster.html');
+  await expect.poll(async () => (await page.locator('#status').textContent())?.trim()).toContain('Dynamite Cascade Lab');
+
+  await page.evaluate(() => {
+    const s = window.__superBusterDebug.getState();
+    window.__superBusterDebug.spawnPowerup('dynamite', s.player.x, s.player.y - 16);
+  });
+
+  await expect.poll(async () => {
+    const balls = await page.evaluate(() => window.__superBusterDebug.getState().balls);
+    return balls.length === 8 && balls.every((b) => b.size === 0);
+  }, { timeout: 2500 }).toBe(true);
+});
+
+test('super buster: P pauses and resumes simulation', async ({ page }) => {
+  const pack = makePack({
+    id: 'LAB26',
+    name: 'Pause Lab',
+    timeLimitSec: 60,
+    geometry: { solids: [], ladders: [] },
+    balls: [{ size: 1, x: 180, y: 140, dir: 1 }],
+  });
+
+  await page.route('**/levels/levelpack_v1.json', async (route) => {
+    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(pack) });
+  });
+
+  await page.goto('/super_buster.html');
+  await expect.poll(async () => (await page.locator('#status').textContent())?.trim()).toContain('Pause Lab');
+
+  await page.keyboard.press('KeyP');
+  await expect.poll(async () => (await page.evaluate(() => window.__superBusterDebug.getState().paused))).toBe(true);
+  const tPaused = await page.evaluate(() => window.__superBusterDebug.getState().levelTimeLeft);
+  await page.waitForTimeout(220);
+  const tStillPaused = await page.evaluate(() => window.__superBusterDebug.getState().levelTimeLeft);
+  expect(tStillPaused).toBe(tPaused);
+
+  await page.keyboard.press('KeyP');
+  await expect.poll(async () => (await page.evaluate(() => window.__superBusterDebug.getState().paused))).toBe(false);
+});

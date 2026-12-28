@@ -1,4 +1,4 @@
-﻿import { readSetting, writeSetting } from './card_settings.js';
+import { readSetting, writeSetting } from './card_settings.js';
 
 function getStats(key) {
   const defaults = { played: 0, wins: 0, clean: 0, streak: 0, longest: 0, totalTime: 0, hints: 0 };

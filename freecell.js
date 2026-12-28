@@ -561,7 +561,6 @@ function autoMoveAll() {
   }
 }
 
-
 function checkForWin() {
   const complete = state.foundations.every((stack) => stack.length === 13);
   if (!complete || state.won) return;

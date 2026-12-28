@@ -62,7 +62,6 @@ function deal() {
   return { peaks, base, stock: deck, waste: [wasteCard], score: 0, moves: 0, streak: 0 };
 }
 
-
 function newGame() {
   session.abandon();
   state = deal();
@@ -179,7 +178,6 @@ function flipStock() {
   statusEl.textContent = hasLegalMoves() ? 'Flipped stock.'
     : state.stock.length ? 'No playable cards. Draw again.' : 'No moves left. Game over.';
 }
-
 
 function hasLegalMoves() {
   return allLocations().some(loc => {

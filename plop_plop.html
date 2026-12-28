@@ -13,7 +13,7 @@
   <div id="app">
     <header class="app-header">
       <div>
-        <h1>PlopPlop</h1>
+        <h1>Plop<span>Plop</span></h1>
         <p class="subtitle">Drop pairs, link blobs, chain pops.</p>
       </div>
       <div class="settings">
@@ -31,20 +31,20 @@
       <div class="plop-wrap gs-shell" style="--game-ar: 8 / 15;">
         <div class="plop-stage gs-stage">
           <div class="plop-surface gs-surface" id="plop-surface">
-            <canvas id="plop-canvas" width="320" height="600" aria-label="PlopPlop playfield"></canvas>
+            <canvas id="plop-canvas" width="640" height="1200" aria-label="PlopPlop playfield"></canvas>
           </div>
         </div>
 
         <div class="plop-panel gs-hud">
           <div class="panel-box" data-gs-snap="top" data-gs-fit="required" data-gs-no-zoom>
             <h3>Next</h3>
-            <canvas id="next-canvas" class="preview-canvas" width="120" height="150" aria-label="Next pair preview"></canvas>
+            <canvas id="next-canvas" class="preview-canvas" width="248" height="220" aria-label="Next pair preview"></canvas>
           </div>
 
           <div class="panel-box" data-gs-snap="top" data-gs-fit="required">
-            <h3>Scoreboard</h3>
+            <h3>Score</h3>
             <div class="quick-stats plop-stats">
-              <div>Score: <span id="score">0</span></div>
+              <div><span class="score-label">Score: </span><span id="score">0</span></div>
               <div>Chain: <span id="chain">-</span></div>
               <div>Level: <span id="level">1</span></div>
               <div>Pieces: <span id="pieces">0</span></div>
@@ -89,6 +89,14 @@
         <label class="ms-field ms-check">
           <input id="ghost-preview-toggle" type="checkbox" checked>
           <span>Ghost Preview</span>
+        </label>
+
+        <label class="ms-field">
+          <span>Touch Controls</span>
+          <select id="touch-mode">
+            <option value="gestures">Full-screen gestures</option>
+            <option value="split">Two-thumb split</option>
+          </select>
         </label>
       </div>
 

@@ -1,5 +1,6 @@
-// Shared controls for the solitaire pages. Use each game's existing Undo
-// button so its rules about when undo is available stay in one place.
+import { readSetting, writeSetting } from './card_settings.js';
+import { motionEnabled } from './card_effects.js';
+
 const settings = document.getElementById('options');
 
 const instructions = document.getElementById('instructions');
@@ -21,16 +22,13 @@ dialog.id = 'how-to-play';
 dialog.setAttribute('aria-labelledby', 'help-title');
 dialog.innerHTML = `
   <header class="ms-modal-header"><h2 id="help-title">How to play</h2></header>
-  <p>Use Ctrl or Command with Z to undo and Shift+Z to redo. H toggles a hint. Hold a card to inspect it. Restart replays the same deal.</p>
+  <p>Use Ctrl or Command with Z to undo and Shift+Z to redo. H toggles a hint. Move the purple cards to the green target. Hold a card to inspect it. Restart replays the same deal.</p>
   <form method="dialog" class="ms-modal-actions"><button>Close</button></form>`;
 instructions.hidden = false;
 dialog.querySelector('header').after(instructions);
 document.body.append(dialog);
 help.addEventListener('click', () => dialog.showModal());
 dialog.addEventListener('keydown', event => event.stopPropagation());
-
-import { readSetting, writeSetting } from './card_settings.js';
-import { motionEnabled } from './card_effects.js';
 
 const byId = id => document.getElementById(id);
 const board = document.querySelector('.board');
@@ -87,6 +85,7 @@ instantLabel.className = 'checkbox';
 instantLabel.innerHTML = '<input type="checkbox" id="instant"> Instant play';
 byId('options-modal').querySelector('.ms-modal-body').append(instantLabel);
 const instant = byId('instant');
+instant.setAttribute('data-solitaire-preference', '');
 instant.checked = readSetting('wingames.solitaire.instant') === 'true';
 instant.onchange = () => writeSetting('wingames.solitaire.instant', String(instant.checked));
 
@@ -244,7 +243,7 @@ document.addEventListener('pointermove', event => {
   cancelAnimationFrame(scrollFrame);
   const speed = event.clientY < 36 ? -7 : event.clientY > innerHeight - 56 ? 7 : 0;
   function scroll() {
-    if (!speed || !document.querySelector('.drag-preview')?.offsetWidth) return;
+    if (!speed || !document.querySelector('.drag-preview')?.getClientRects().length) return;
     window.scrollBy(0, speed);
     scrollFrame = requestAnimationFrame(scroll);
   }

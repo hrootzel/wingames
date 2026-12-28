@@ -1,248 +1,167 @@
-export function createPlopPlopSprite(palette, pinch, steps) {
-  const TAU = Math.PI * 2;
+// Aurora artwork uses a 43-unit cell, centered on the origin.
+const TAU = Math.PI * 2;
+const CELL = 43;
+const FRAME_COUNT = 20;
+const TILE = 60;
 
-  function normPhase(phase) {
-    const t = phase % TAU;
-    return t < 0 ? t + TAU : t;
-  }
+function gradient(ctx, top, bottom, ...colors) {
+  const g = ctx.createLinearGradient(0, top, 0, bottom);
+  colors.forEach((color, i) => g.addColorStop(i / (colors.length - 1), color));
+  return g;
+}
 
-  function coreHueForColor(colorKey) {
-    switch (colorKey) {
-      case 'R':
-        return 8;
-      case 'G':
-        return 112;
-      case 'B':
-        return 208;
-      case 'Y':
-        return 46;
-      case 'X':
-      default:
-        return 28;
+function silhouette(t, u) {
+  const p = new Path2D();
+  p.moveTo(-19, 2);
+  p.bezierCurveTo(-19, -9, -11 + u * 4, -19, 1 + t * 3, -19);
+  p.bezierCurveTo(12 + t * 3, -19, 19, -8 + u * 4, 19, 1);
+  p.bezierCurveTo(19, 14 + u * 2, 10, 18.7, 0, 18.7);
+  p.bezierCurveTo(-12, 18.7, -19, 14 + t * 4, -19, 2);
+  return p;
+}
+
+function oval(ctx, x, y, w, h, color, angle = 0) {
+  ctx.beginPath();
+  ctx.ellipse(x, y, w, h, angle, 0, TAU);
+  ctx.fillStyle = color;
+  ctx.fill();
+}
+
+function drawFace(ctx, key) {
+  const white = '#fffaff';
+  ctx.translate(0, 2);
+  ctx.strokeStyle = white;
+  ctx.lineCap = 'round';
+  for (const side of [-1, 1]) {
+    const x = side * 6;
+    ctx.beginPath();
+    if (key === 'G') {
+      ctx.moveTo(x - 2.5, 0);
+      ctx.quadraticCurveTo(x, -5, x + 2.5, 0);
+      ctx.lineWidth = 2.35;
+      ctx.stroke();
+    } else if (key === 'B' || key === 'X') {
+      ctx.moveTo(x - 1.7, -0.6);
+      ctx.lineTo(x + 1.7, -0.6);
+      ctx.lineWidth = 2.8;
+      ctx.stroke();
+    } else {
+      oval(ctx, x, -1, 2, 3.4, white);
     }
+    if (key !== 'X') oval(ctx, side * 11, 3, 2.6, 1.45, '#ffdbf295');
   }
-
-  function drawBlobCore(ctx, r) {
-    ctx.beginPath();
-    ctx.arc(0, 0, r, 0, Math.PI * 2);
+  if (key === 'R') {
+    oval(ctx, 0, 4, 1.8, 2.3, white);
+  } else if (key !== 'X') {
+    ctx.lineWidth = 1.65;
+    ctx.stroke(new Path2D('M-2 3 Q0 6 2 3'));
   }
+}
 
-  function plopMotion(phase, seed, squash, popScale) {
-    const wobbleX = 1 + Math.sin(phase * 2 + seed * 1.7) * 0.028;
-    const wobbleY = 1 + Math.cos(phase * 3 + seed * 2.3) * 0.03;
-    const tilt = Math.sin(phase * 1 + seed * 0.9) * 0.085;
-    return {
-      tilt,
-      sx: (wobbleX + squash * 0.18) * popScale,
-      sy: (wobbleY - squash * 0.14) * popScale,
-    };
-  }
+// Cache the clipped reflections and halo so a crowded board only needs blits.
+function makeTile(key, color, angle) {
+  const tile = document.createElement('canvas');
+  tile.width = tile.height = TILE * 2;
+  const ctx = tile.getContext('2d');
+  ctx.setTransform(2, 0, 0, 2, TILE, TILE);
+  const t = Math.sin(angle);
+  const u = Math.cos(angle);
+  const shell = silhouette(t, u);
+  ctx.shadowColor = color + '90';
+  ctx.shadowBlur = 16;
+  ctx.fillStyle = '#131135';
+  ctx.fill(shell);
+  ctx.shadowBlur = 0;
+  ctx.fillStyle = gradient(ctx, -19, 19, color, color + '33', color + '28', color);
+  ctx.fill(shell);
+  ctx.save();
+  ctx.clip(shell);
 
-  function drawPlopShadow(ctx, cx, cy, r, popScale) {
+  function light(x, y, w, h, tint) {
     ctx.save();
-    ctx.globalAlpha = (ctx.globalAlpha || 1) * 0.24;
-    ctx.fillStyle = '#020617';
-    ctx.beginPath();
-    ctx.ellipse(cx, cy + r * 0.88, r * 0.95 * popScale, r * 0.34 * popScale, 0, 0, Math.PI * 2);
-    ctx.fill();
+    ctx.translate(x, y);
+    ctx.scale(w, h);
+    const glow = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
+    glow.addColorStop(0, tint);
+    glow.addColorStop(1, tint.slice(0, 7) + '00');
+    oval(ctx, 0, 0, 1, 1, glow);
     ctx.restore();
   }
 
-  function drawPlopShell(ctx, s, r, colors) {
-    const grad = ctx.createRadialGradient(-r * 0.36, -r * 0.4, r * 0.12, 0, 0, r * 1.03);
-    grad.addColorStop(0, colors.light);
-    grad.addColorStop(0.52, colors.base);
-    grad.addColorStop(1, colors.dark);
-    ctx.fillStyle = grad;
-    drawBlobCore(ctx, r);
-    ctx.fill();
+  light(1, 5, 18, 14, color + '40');
+  light(-3, 16, 17, 5, color);
+  light(-2, 16, 12, 3, '#ffffffaf');
+  light(-10 + 4 * u, -13, 13, 11, '#ffffff66');
+  light(16, 0, 4, 14, color);
+  ctx.fillStyle = gradient(ctx, -17, 0, '#ffffff8c', '#ffffff05');
+  ctx.fill(new Path2D('M-17 1 Q-14 -19 3 -17 Q14 -16 16 -5 Q4 -10 -17 1'));
+  ctx.fillStyle = '#ffffffdc';
+  ctx.fill(new Path2D('M-15 -5 Q-11 -16 -2 -15 Q1 -14 -5 -12 Q-10 -10 -13 -5 Q-15 -3 -15 -5'));
+  oval(ctx, 1 + t, -14, 1.8, 1.15, '#ffffffdc', -0.2);
+  ctx.fillStyle = '#ffffffad';
+  ctx.fill(new Path2D('M16 -4 Q19 10 6 15 Q15 9 16 -4'));
+  ctx.fillStyle = '#8fffff';
+  ctx.fill(new Path2D('M-16 4 Q-15 13 -5 15 Q-14 11 -16 4'));
+  oval(ctx, 12, 10, 1.5, 1, '#ffffffdd', -0.8);
+  ctx.restore();
+  ctx.strokeStyle = gradient(ctx, -19, 19, '#ffffff', color, '#b1faff', color, '#fffaff');
+  ctx.lineWidth = 1.5;
+  ctx.stroke(shell);
+  drawFace(ctx, key);
+  return tile;
+}
 
-    const innerShade = ctx.createRadialGradient(r * 0.18, r * 0.35, r * 0.1, 0, 0, r * 1.15);
-    innerShade.addColorStop(0, 'rgba(2, 6, 23, 0)');
-    innerShade.addColorStop(1, 'rgba(2, 6, 23, 0.28)');
-    ctx.fillStyle = innerShade;
-    drawBlobCore(ctx, r);
-    ctx.fill();
+export function createPlopPlopSprite(palette) {
+  const tiles = new Map();
+  const ghostShell = silhouette(0, 0);
 
-    ctx.lineWidth = Math.max(1, s * 0.052);
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.19)';
-    drawBlobCore(ctx, r * 0.98);
-    ctx.stroke();
-
-    ctx.lineWidth = Math.max(1, s * 0.05);
-    ctx.strokeStyle = 'rgba(2, 6, 23, 0.34)';
-    drawBlobCore(ctx, r);
-    ctx.stroke();
-  }
-
-  function drawPlopSpecular(ctx, r) {
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.3)';
-    ctx.beginPath();
-    ctx.ellipse(-r * 0.24, -r * 0.3, r * 0.34, r * 0.22, -0.5, 0, Math.PI * 2);
-    ctx.fill();
-
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.55)';
-    ctx.beginPath();
-    ctx.arc(-r * 0.06, -r * 0.47, r * 0.1, 0, Math.PI * 2);
-    ctx.fill();
-  }
-
-  function drawPlopInnerCore(ctx, r, phase, seed, colorKey) {
-    const pulse = 0.5 + 0.5 * Math.sin(phase * 2 + seed * 1.4);
-    const ember = 0.5 + 0.5 * Math.cos(phase * 4 + seed * 2.1);
-    const hueBase = coreHueForColor(colorKey);
-    const hueWarm = (hueBase + 18 + pulse * 22) % 360;
-    const hueHot = (hueBase + 40 + ember * 34) % 360;
-    const hueSparkA = (hueBase + 85 + pulse * 45) % 360;
-    const hueSparkB = (hueBase + 155 + ember * 55) % 360;
-    const coreRadius = r * (0.2 + pulse * 0.08);
-    const coreX = Math.sin(phase * 1 + seed * 2.8) * r * 0.12;
-    const coreY = Math.cos(phase * 2 + seed * 1.6) * r * 0.1;
-
-    const innerGlow = ctx.createRadialGradient(
-      coreX,
-      coreY,
-      coreRadius * 0.2,
-      coreX,
-      coreY,
-      r * (0.62 + pulse * 0.08)
-    );
-    innerGlow.addColorStop(0, `hsla(${hueHot} 96% 72% / ${0.42 + pulse * 0.26})`);
-    innerGlow.addColorStop(0.4, `hsla(${hueWarm} 92% 60% / ${0.24 + pulse * 0.2})`);
-    innerGlow.addColorStop(1, `hsla(${(hueBase + 8) % 360} 90% 50% / 0)`);
-    ctx.fillStyle = innerGlow;
-    drawBlobCore(ctx, r * 0.96);
-    ctx.fill();
-
-    ctx.fillStyle = `hsla(${hueHot} 100% 84% / ${0.48 + ember * 0.28})`;
-    ctx.beginPath();
-    ctx.arc(coreX * 0.75, coreY * 0.75, r * (0.06 + ember * 0.03), 0, Math.PI * 2);
-    ctx.fill();
-
-    const spark1X = Math.sin(phase * 3 + seed * 1.1) * r * 0.2;
-    const spark1Y = Math.cos(phase * 2 + seed * 2.4) * r * 0.18;
-    ctx.fillStyle = `hsla(${hueSparkA} 96% 72% / ${0.22 + pulse * 0.2})`;
-    ctx.beginPath();
-    ctx.arc(spark1X, spark1Y, r * 0.04, 0, Math.PI * 2);
-    ctx.fill();
-
-    const spark2X = Math.cos(phase * 4 + seed * 1.9) * r * 0.22;
-    const spark2Y = Math.sin(phase * 1 + seed * 2.7) * r * 0.15;
-    ctx.fillStyle = `hsla(${hueSparkB} 94% 66% / ${0.18 + ember * 0.16})`;
-    ctx.beginPath();
-    ctx.arc(spark2X, spark2Y, r * 0.03, 0, Math.PI * 2);
-    ctx.fill();
-  }
-
-  function drawPlop(ctx, x, y, s, colorKey, opts = {}) {
-    const colors = palette[colorKey];
-    const cx = x + s / 2;
-    const cy = y + s / 2;
-    const r = s * 0.42;
-    const phase = normPhase(opts.phase || 0);
-    const seed = opts.seed || 0;
-    const squash = opts.squash || 0; // -1 = squished, +1 = stretched
-    const popScale = opts.popScale !== undefined ? opts.popScale : 1;
-    const motion = plopMotion(phase, seed, squash, popScale);
-
-    drawPlopShadow(ctx, cx, cy, r, popScale);
-
+  function drawPlop(ctx, x, y, size, key, opts = {}) {
+    const { phase = 0, seed = 0, squash = 0, popScale = 1, ghost = false } = opts;
+    const color = palette[key];
+    const scale = size / CELL * popScale;
     ctx.save();
-    ctx.translate(cx, cy);
-    ctx.rotate(motion.tilt);
-    ctx.scale(motion.sx, motion.sy);
-
-    drawPlopShell(ctx, s, r, colors);
-    drawPlopSpecular(ctx, r);
-
-    if (popScale > 0.3) {
-      drawPlopInnerCore(ctx, r, phase, seed, colorKey);
+    ctx.translate(x + size / 2, y + size / 2);
+    if (ghost) {
+      ctx.scale(scale * 0.9, scale * 0.9);
+      ctx.fillStyle = color + '22';
+      ctx.fill(ghostShell);
+      ctx.setLineDash([4, 4]);
+      ctx.lineWidth = 1.6;
+      ctx.strokeStyle = color;
+      ctx.stroke(ghostShell);
+    } else {
+      const angle = phase + seed * 1.7;
+      const frame = Math.round(angle * FRAME_COUNT / TAU) % FRAME_COUNT;
+      const id = key + frame;
+      if (!tiles.has(id)) tiles.set(id, makeTile(key, color, frame * TAU / FRAME_COUNT));
+      const swell = 0.028 * Math.sin(angle * 2);
+      ctx.rotate(Math.sin(angle) * 0.09);
+      ctx.scale(scale * (1 + swell + squash * 0.18), scale * (1 - swell - squash * 0.14));
+      ctx.drawImage(tiles.get(id), -TILE / 2, -TILE / 2, TILE, TILE);
     }
-
     ctx.restore();
   }
 
-  function addTaperBridge(path, ax, ay, bx, by, r) {
-    const dx = bx - ax;
-    const dy = by - ay;
-    const len = Math.hypot(dx, dy);
-    if (len < 1e-6) return;
-
-    const ux = dx / len;
-    const uy = dy / len;
-    const px = -uy;
-    const py = ux;
-
-    function w(t) {
-      const s = Math.sin(Math.PI * t);
-      const s2 = s * s;
-      return r * (1 - (1 - pinch) * s2);
-    }
-
-    const top = [];
-    const bot = [];
-    for (let i = 0; i <= steps; i++) {
-      const t = i / steps;
-      const wt = w(t);
-      const x = ax + dx * t;
-      const y = ay + dy * t;
-      top.push({ x: x + px * wt, y: y + py * wt });
-      bot.push({ x: x - px * wt, y: y - py * wt });
-    }
-
-    path.moveTo(top[0].x, top[0].y);
-    for (let i = 1; i < top.length; i++) path.lineTo(top[i].x, top[i].y);
-    for (let i = bot.length - 1; i >= 0; i--) path.lineTo(bot[i].x, bot[i].y);
-    path.closePath();
-  }
-
-  function drawBridge(ctx, ax, ay, bx, by, colorKey, s, opts = {}) {
-    const colors = palette[colorKey];
-    const r = s * 0.42;
-    const phase = normPhase(opts.phase || 0);
-    const seed = opts.seed || 0;
-    const path = new Path2D();
-    addTaperBridge(path, ax, ay, bx, by, r);
-
-    const dx = bx - ax;
-    const dy = by - ay;
-    const len = Math.hypot(dx, dy);
-    if (len < 1e-6) return;
-    const ux = dx / len;
-    const uy = dy / len;
-    const px = -uy;
-    const py = ux;
-    const mx = (ax + bx) * 0.5;
-    const my = (ay + by) * 0.5;
-    const flow = Math.sin(phase * 2 + seed * 1.1) * 0.18;
-    const grad = ctx.createLinearGradient(
-      ax - px * r * (0.48 + flow),
-      ay - py * r * (0.48 + flow),
-      bx + px * r * (0.42 - flow),
-      by + py * r * (0.42 - flow)
-    );
-    grad.addColorStop(0, colors.dark);
-    grad.addColorStop(0.52, colors.base);
-    grad.addColorStop(1, colors.light);
+  function drawBridge(ctx, ax, ay, bx, by, key, size, opts = {}) {
+    const color = palette[key];
+    const pinch = 4 + Math.sin((opts.phase || 0) + (opts.seed || 0));
     ctx.save();
-    ctx.fillStyle = grad;
-    ctx.fill(path);
-
-    ctx.clip(path);
-    ctx.lineCap = 'round';
-    ctx.lineWidth = Math.max(1.2, r * 0.64);
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.16)';
+    ctx.translate(ax, ay);
+    ctx.rotate(Math.atan2(by - ay, bx - ax));
+    ctx.scale(Math.hypot(bx - ax, by - ay) / CELL, size / CELL);
     ctx.beginPath();
-    ctx.moveTo(ax - px * r * 0.24, ay - py * r * 0.24);
-    ctx.lineTo(mx - px * r * 0.2, my - py * r * 0.2);
-    ctx.lineTo(bx - px * r * 0.24, by - py * r * 0.24);
+    ctx.moveTo(12, -14);
+    ctx.quadraticCurveTo(21.5, -pinch, 31, -14);
+    ctx.lineTo(31, 14);
+    ctx.quadraticCurveTo(21.5, pinch, 12, 14);
+    ctx.closePath();
+    ctx.fillStyle = gradient(ctx, -13, 13, color, color + '76', color);
+    ctx.fill();
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 1.6;
     ctx.stroke();
     ctx.restore();
-
-    ctx.lineWidth = Math.max(1, s * 0.048);
-    ctx.strokeStyle = 'rgba(2, 6, 23, 0.3)';
-    ctx.stroke(path);
   }
 
-  return { drawPlop: drawPlop, drawBridge };
+  return { drawPlop, drawBridge };
 }
