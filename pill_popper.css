@@ -1,11 +1,37 @@
 .pill-popper {
-  --pill-panel: rgba(0, 0, 0, 0.2);
-  --pill-border: rgba(255, 255, 255, 0.12);
-  --pill-glow: rgba(59, 130, 246, 0.35);
+  --accent: #5dfbec;
+  --pill-panel: #060b216b;
+  --pill-border: #ffffff32;
+  --lab: linear-gradient(165deg, #081927, #103644);
+  background: radial-gradient(ellipse at top, #103644, #030d1c 85%) fixed;
+  color: #fffaff;
+  font-family: "Segoe UI", sans-serif;
+}
+
+.pill-popper #app {
+  width: 740px;
+  background: var(--lab);
+  border-radius: 22px;
+}
+
+.pill-popper h1 {
+  font: 900 33px "Arial Black", sans-serif;
+  letter-spacing: -1px;
+}
+
+.pill-popper h1 span, .pill-popper .panel-box .pill-stats span {
+  color: var(--accent);
+}
+
+.pill-popper .subtitle, .pill-popper .tips, .pill-popper .hud {
+  color: #b9d7ea;
+  font-size: 14px;
 }
 
 .pill-popper .pill-board {
-  padding: 16px;
+  padding: 0;
+  background: transparent;
+  border: none;
 }
 
 .pill-popper .pill-wrap {
@@ -16,7 +42,7 @@
 
 .pill-popper .pill-stage-area {
   --gs-gap: 12px;
-  --gs-hud-width: 180px;
+  --gs-hud-width: 194px;
   min-width: 0;
 }
 
@@ -31,11 +57,6 @@
   display: flex;
   justify-content: center;
   align-items: center;
-  padding: 6px;
-  background: var(--pill-panel);
-  border-radius: 12px;
-  border: 1px solid var(--pill-border);
-  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.35);
   min-width: 0;
 }
 
@@ -47,10 +68,8 @@
 }
 
 .pill-popper #pill-canvas {
-  border-radius: 12px;
-  border: 1px solid rgba(0, 0, 0, 0.6);
-  box-shadow: 0 0 18px rgba(0, 0, 0, 0.35), 0 0 24px var(--pill-glow);
-  background: #0b1424;
+  background: transparent;
+  border: none;
 }
 
 .pill-popper .panel-box {
@@ -72,14 +91,58 @@
 .pill-popper .preview-canvas {
   display: block;
   margin: 0 auto;
-  width: 88px;
-  max-width: 88px;
+  width: min(100px, 100%);
   height: auto;
-  aspect-ratio: 1 / 1;
+  aspect-ratio: 200 / 108;
 }
 
 .pill-popper .pill-stats {
   text-align: left;
+  font-variant-numeric: tabular-nums;
+}
+
+.pill-popper .panel-box .pill-stats div {
+  display: flex;
+  justify-content: space-between;
+  color: #b9d7ea;
+  line-height: 1.6;
+}
+
+.pill-popper .panel-box .score-label {
+  display: none;
+}
+
+.pill-popper .panel-box #score {
+  color: #fffaff;
+  font-size: 28px;
+  font-weight: 800;
+  line-height: 1.1;
+  margin-bottom: 8px;
+}
+
+.pill-popper .pill-controls button, .pill-popper #settings-apply {
+  color: #030d1c;
+  background: var(--accent);
+}
+
+.pill-popper .pill-controls #pause {
+  color: #fffaff;
+  background: #ffffff12;
+  border: 1px solid var(--pill-border);
+}
+
+body.pill-popper .pair-touch {
+  --accent: #5dfbec;
+  background: var(--lab);
+}
+
+.pill-popper .pair-touch button {
+  background: linear-gradient(#1b485c, #0b2436);
+}
+
+.pill-popper .pair-touch .pair-next .preview-canvas {
+  width: clamp(50px, 17vw, 88px);
+  object-fit: contain;
 }
 
 .pill-popper .key-hints {
@@ -92,19 +155,19 @@
 
 .pill-popper .key-hints .key {
   display: inline-block;
-  min-width: 84px;
+  min-width: 72px;
   padding: 2px 6px;
   border-radius: 6px;
   background: rgba(0, 0, 0, 0.35);
   border: 1px solid rgba(255, 255, 255, 0.12);
   font-weight: 700;
-  color: #fbbf24;
+  color: var(--accent);
   text-align: center;
   margin-right: 6px;
 }
 
 .pill-popper .pill-controls {
-  margin-top: 0;
+  margin-top: 14px;
   flex-direction: column;
   align-items: stretch;
   flex-wrap: nowrap;
@@ -145,21 +208,6 @@
 
 .pill-popper .pill-footer .tips {
   margin-top: 0;
-}
-
-.pill-popper .footer-controls {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  align-items: center;
-  gap: 12px;
-}
-
-.pill-popper .footer-controls h3 {
-  margin: 0;
-}
-
-.pill-popper .footer-controls .key-hints {
-  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
 }
 
 .pill-popper .settings {
@@ -203,7 +251,7 @@
 }
 
 .pill-popper .ms-modal-card {
-  background: #0f172a;
+  background: #0c2536;
   color: #e2e8f0;
   border-radius: 14px;
   border: 1px solid rgba(148, 163, 184, 0.4);
@@ -271,7 +319,4 @@
     max-height: none;
   }
 
-  .pill-popper .footer-controls {
-    grid-template-columns: 1fr;
-  }
 }

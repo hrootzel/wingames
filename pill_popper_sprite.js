@@ -1,80 +1,133 @@
-import { roundRectPath, shadeHex } from './rendering_engine.js';
+// Crystal Candy sprites use a 34-unit cell. Cache glossy fills at double size.
+const CELL = 34;
+const TAU = Math.PI * 2;
+const INK = '#301333';
+const CANDY = {
+  R: { base: '#ff627d', light: '#ffb8c7', dark: '#b6184a' },
+  B: { base: '#5fc3ff', light: '#c2edff', dark: '#2554bc' },
+  Y: { base: '#ffda4c', light: '#fff6b1', dark: '#df7a0c' },
+};
+const tiles = new Map();
 
-function segmentInsets(link, s) {
-  if (link === 'L' || link === 'R') {
-    return { padX: s * 0.06, padY: s * 0.14 };
+function tile(key, width, height, paint) {
+  if (!tiles.has(key)) {
+    const image = document.createElement('canvas');
+    image.width = width * 2;
+    image.height = height * 2;
+    const ctx = image.getContext('2d');
+    ctx.setTransform(2, 0, 0, 2, width, height);
+    ctx.lineCap = ctx.lineJoin = 'round';
+    paint(ctx);
+    tiles.set(key, image);
   }
-  if (link === 'U' || link === 'D') {
-    return { padX: s * 0.14, padY: s * 0.06 };
-  }
-  return { padX: s * 0.1, padY: s * 0.1 };
+  return tiles.get(key);
 }
 
-function segmentRadii(link, baseR, flatR) {
-  const r = { tl: baseR, tr: baseR, br: baseR, bl: baseR };
-  if (link === 'R') {
-    r.tr = flatR;
-    r.br = flatR;
-  } else if (link === 'L') {
-    r.tl = flatR;
-    r.bl = flatR;
-  } else if (link === 'U') {
-    r.tl = flatR;
-    r.tr = flatR;
-  } else if (link === 'D') {
-    r.bl = flatR;
-    r.br = flatR;
-  }
-  return r;
+function oval(ctx, x, y, rx, ry, color, tilt = 0) {
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.ellipse(x, y, rx, ry, tilt, 0, TAU);
+  ctx.fill();
 }
 
-export function drawSegment(ctx, x, y, s, colorKey, link, paletteMap) {
-  const palette = paletteMap[colorKey];
-  const { padX, padY } = segmentInsets(link, s);
-  const w = s - padX * 2;
-  const h = s - padY * 2;
-  const x0 = x + padX;
-  const y0 = y + padY;
-  const baseR = Math.min(w, h) / 2;
-  const flatR = baseR * 0.28;
-  const radii = segmentRadii(link, baseR, flatR);
-  const path = roundRectPath(x0, y0, w, h, radii);
+function bar(ctx, x, y, width, height, color) {
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.roundRect(x, y, width, height, Math.min(width, height) / 2);
+  ctx.fill();
+}
 
-  const gx = x0 + w * 0.32;
-  const gy = y0 + h * 0.25;
-  const r0 = Math.min(w, h) * 0.08;
-  const r1 = Math.max(w, h) * 0.95;
-  const grad = ctx.createRadialGradient(gx, gy, r0, gx, gy, r1);
-  grad.addColorStop(0, shadeHex(palette.light, 0.12));
-  grad.addColorStop(0.55, palette.base);
-  grad.addColorStop(1, palette.dark);
-  ctx.fillStyle = grad;
-  ctx.fill(path);
+function line(ctx, path, color, width) {
+  ctx.strokeStyle = color;
+  ctx.lineWidth = width;
+  ctx.stroke(new Path2D(path));
+}
 
-  ctx.lineWidth = Math.max(1, s * 0.055);
-  ctx.strokeStyle = 'rgba(0, 0, 0, 0.22)';
-  ctx.stroke(path);
-
+function capsuleBody(ctx, first, second) {
+  const w = second ? 32.3 : 14.65;
+  const h = 13.35;
+  const shell = new Path2D();
+  shell.roundRect(-w, -h, w * 2, h * 2, h);
   ctx.save();
-  ctx.clip(path);
-  ctx.globalAlpha = 0.25;
-  ctx.fillStyle = 'white';
+  ctx.translate(0, 1.15);
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 1.8;
+  ctx.stroke(shell);
+  ctx.restore();
+  ctx.save();
+  ctx.clip(shell);
+  for (const side of second ? [-1, 1] : [0]) {
+    const { base, light, dark } = CANDY[side === 1 ? second : first];
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(side === 1 ? 0 : -w, -h, side ? w : w * 2, h * 2);
+    ctx.clip();
+    const body = ctx.createLinearGradient(0, -h, 0, h);
+    body.addColorStop(0, light);
+    body.addColorStop(0.19, base);
+    body.addColorStop(0.48, base);
+    body.addColorStop(0.79, dark);
+    body.addColorStop(1, base);
+    ctx.fillStyle = body;
+    ctx.fill(shell);
+    const x = side * 16;
+    const bloom = ctx.createRadialGradient(x, -2, 1, x, 0, 16);
+    bloom.addColorStop(0, base);
+    bloom.addColorStop(0.6, base + 'aa');
+    bloom.addColorStop(1, base + '00');
+    ctx.fillStyle = bloom;
+    ctx.fill(shell);
+    ctx.restore();
+  }
+  ctx.fillStyle = '#ffffff35';
   ctx.beginPath();
-  ctx.ellipse(
-    x0 + w * 0.35,
-    y0 + h * 0.3,
-    w * 0.38,
-    h * 0.24,
-    -0.35,
-    0,
-    Math.PI * 2
-  );
+  ctx.moveTo(-w, 0);
+  ctx.quadraticCurveTo(-w + 3, -14, -w + 15, -13);
+  ctx.lineTo(w, -14);
+  ctx.lineTo(w, -6);
+  ctx.quadraticCurveTo(0, -2, -w, 0);
   ctx.fill();
+  bar(ctx, -w + 10, -10.8, 2 * w - 20, 2.65, '#ffffffca');
+  oval(ctx, -w + 6.4, -6.55, 3.1, 1.65, '#fffffff5', -0.75);
+  oval(ctx, -w + 4, -2.5, 1.05, 1.05, '#ffffffbb');
+  bar(ctx, -w + 10, 9.6, 2 * w - 20, 1.2, '#ffffff80');
+  if (second) {
+    bar(ctx, -1.7, -14, 3.4, 28, '#4e123587');
+    bar(ctx, -1, -14, 1.5, 28, '#fff8e9ef');
+  }
+  ctx.restore();
+  ctx.strokeStyle = '#ffffff99';
+  ctx.lineWidth = 1;
+  ctx.stroke(shell);
+}
 
-  ctx.globalAlpha = 0.38;
+// The first color is on the left for horizontal pairs, bottom for vertical pairs.
+export function drawCapsule(ctx, cx, cy, size, first, second, vertical, time) {
+  const width = second ? CELL * 2 : CELL;
+  const image = tile(first + (second || ''), width, CELL, c => capsuleBody(c, first, second));
+  ctx.save();
+  ctx.translate(cx, cy);
+  if (vertical) ctx.rotate(-Math.PI / 2);
+  ctx.scale(size / CELL, size / CELL);
+  ctx.drawImage(image, -width / 2, -CELL / 2, width, CELL);
+  const w = second ? 32 : 14.5;
   ctx.beginPath();
-  ctx.arc(x0 + w * 0.28, y0 + h * 0.22, Math.min(w, h) * 0.12, 0, Math.PI * 2);
-  ctx.fill();
+  ctx.roundRect(-w, -13, w * 2, 26, 13);
+  ctx.clip();
+  const shift = 4 * Math.sin(time * 2 + cy / size);
+  const shine = ctx.createLinearGradient(0, -13, 0, 8);
+  shine.addColorStop(0, '#ffffff6d');
+  shine.addColorStop(1, '#ffffff03');
+  ctx.strokeStyle = shine;
+  for (const x of second ? [-16, 16] : [0]) {
+    for (const offset of [0, 7]) {
+      ctx.lineWidth = offset ? 1.5 : 5.5;
+      ctx.beginPath();
+      ctx.moveTo(x + shift + offset - 9, 8);
+      ctx.lineTo(x + shift + offset + 6, -13);
+      ctx.stroke();
+    }
+  }
   ctx.restore();
 }
 
@@ -95,113 +148,99 @@ function spikyPath(ctx, cx, cy, r, spikes = 14, spikeDepth = 0.22, wobble = 0.08
   ctx.closePath();
 }
 
-export function drawVirus(ctx, x, y, s, colorKey, paletteMap) {
-  const palette = paletteMap[colorKey];
-  const virusPalette = {
-    light: shadeHex(palette.light, -0.35),
-    base: shadeHex(palette.base, -0.3),
-    dark: shadeHex(palette.dark, -0.45),
-  };
-
-  const cx = x + s / 2;
-  const cy = y + s / 2;
-  const r = s * 0.42;
-
-  const gx = cx - r + 2 * r * 0.35;
-  const gy = cy - r + 2 * r * 0.3;
-  const r0 = 2 * r * 0.05;
-  const r1 = 2 * r * 0.85;
-  const grad = ctx.createRadialGradient(gx, gy, r0, gx, gy, r1);
-  grad.addColorStop(0, virusPalette.light);
-  grad.addColorStop(0.55, virusPalette.base);
-  grad.addColorStop(1, virusPalette.dark);
-
-  // SHAPE: spiky silhouette instead of circle
-  ctx.beginPath();
-  spikyPath(ctx, cx, cy, r, 14, 0.22, 0.08, 0.35);
-  ctx.fillStyle = grad;
-  ctx.fill();
-
-  ctx.lineWidth = Math.max(1, s * 0.06);
-  ctx.strokeStyle = 'rgba(0, 0, 0, 0.25)';
-  ctx.stroke();
-
-  // SHAPE: inner ring follows the spiky silhouette
-  ctx.save();
-  ctx.globalAlpha = 0.22;
-  ctx.beginPath();
-  spikyPath(ctx, cx, cy, r * 0.82, 14, 0.18, 0.06, 0.35);
-  ctx.lineWidth = Math.max(1, s * 0.03);
-  ctx.strokeStyle = virusPalette.light;
-  ctx.stroke();
-  ctx.restore();
-
-  ctx.save();
-  ctx.lineWidth = Math.max(1, s * 0.04);
-  ctx.strokeStyle = 'rgba(0, 0, 0, 0.38)';
-  ctx.stroke();
-  ctx.restore();
-
-  // SHAPE: clip to spiky silhouette for highlight
-  ctx.save();
-  ctx.beginPath();
-  spikyPath(ctx, cx, cy, r, 14, 0.22, 0.08, 0.35);
-  ctx.clip();
-
-  ctx.globalAlpha = 0.22;
-  ctx.fillStyle = 'white';
-  ctx.beginPath();
-  ctx.ellipse(cx - r * 0.28, cy - r * 0.38, r * 0.7, r * 0.48, -0.35, 0, Math.PI * 2);
-  ctx.fill();
-
-  ctx.globalAlpha = 0.35;
-  ctx.beginPath();
-  ctx.arc(cx - r * 0.38, cy - r * 0.48, r * 0.12, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.restore();
-
-  // Face + details unchanged from your original
-  ctx.save();
-  const eyeOffsetX = r * 0.22;
-  const eyeOffsetY = r * 0.08;
-  const eyeR = r * 0.14;
-  ctx.fillStyle = 'rgba(255, 255, 255, 0.9)';
-  ctx.beginPath();
-  ctx.arc(cx - eyeOffsetX, cy - eyeOffsetY, eyeR, 0, Math.PI * 2);
-  ctx.arc(cx + eyeOffsetX, cy - eyeOffsetY, eyeR, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = 'rgba(10, 10, 10, 0.9)';
-  ctx.beginPath();
-  ctx.arc(cx - eyeOffsetX + r * 0.04, cy - eyeOffsetY, eyeR * 0.42, 0, Math.PI * 2);
-  ctx.arc(cx + eyeOffsetX + r * 0.04, cy - eyeOffsetY, eyeR * 0.42, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.restore();
-
-  ctx.save();
-  ctx.strokeStyle = 'rgba(10, 10, 10, 0.75)';
-  ctx.lineWidth = Math.max(1, s * 0.035);
-  ctx.lineCap = 'round';
-  const browY = cy - eyeOffsetY - eyeR * 0.9;
-  ctx.beginPath();
-  ctx.moveTo(cx - eyeOffsetX - eyeR * 0.6, browY - eyeR * 0.2);
-  ctx.lineTo(cx - eyeOffsetX + eyeR * 0.4, browY + eyeR * 0.2);
-  ctx.moveTo(cx + eyeOffsetX - eyeR * 0.4, browY + eyeR * 0.2);
-  ctx.lineTo(cx + eyeOffsetX + eyeR * 0.6, browY - eyeR * 0.2);
-  ctx.stroke();
-
-  ctx.beginPath();
-  ctx.arc(cx, cy + r * 0.24, r * 0.2, 1.1 * Math.PI, 1.9 * Math.PI);
-  ctx.stroke();
-  ctx.restore();
-
-  ctx.save();
-  ctx.globalAlpha = 0.16;
-  ctx.fillStyle = virusPalette.dark;
-  for (let i = 0; i < 3; i++) {
-    const a = i * 2.1;
+function virusBody(ctx, key) {
+  const { light, base, dark } = CANDY[key];
+  const g = ctx.createRadialGradient(-5, -6, 1, 0, 0, 16);
+  g.addColorStop(0, light);
+  g.addColorStop(0.47, base);
+  g.addColorStop(0.81, dark);
+  g.addColorStop(1, base);
+  function spikes(radius, depth, stroke, width) {
     ctx.beginPath();
-    ctx.arc(cx + Math.cos(a) * r * 0.35, cy + Math.sin(a) * r * 0.25, r * 0.12, 0, Math.PI * 2);
-    ctx.fill();
+    spikyPath(ctx, 0, 0, radius, 14, depth, 0.065, 0.35);
+    ctx.strokeStyle = stroke;
+    ctx.lineWidth = width;
+    ctx.stroke();
+  }
+  ctx.shadowColor = base + '60';
+  ctx.shadowBlur = 12;
+  spikes(15.55, 0.205, INK, 1.7);
+  ctx.fillStyle = g;
+  ctx.fill();
+  ctx.shadowBlur = 0;
+  ctx.save();
+  ctx.clip();
+  spikes(12.9, 0.17, dark + 'b3', 1.15);
+  spikes(12.25, 0.16, light + 'b5', 0.72);
+  oval(ctx, -4, -7, 10, 4.8, '#ffffff43', -0.37);
+  ctx.fillStyle = '#ffffffdb';
+  ctx.fill(new Path2D('M-9 -5 Q-7 -11 1 -10 Q-4 -9 -9 -5'));
+  oval(ctx, -5, -8, 1.9, 1.1, '#fff', -0.48);
+  oval(ctx, 0.2, -9.5, 0.93, 0.72, '#ffffffe6');
+  ctx.fillStyle = light;
+  ctx.fill(new Path2D('M-6 8 Q1 13 8 5 Q4 12 -6 8'));
+  for (const [x, y, r] of [[-8, 3, 1.25], [7.8, 3.6, 1.35], [5, -8, 0.84], [-5, 6, 0.82]]) {
+    oval(ctx, x, y + 0.35, r, r, light + 'bf');
+    oval(ctx, x, y, r, r, dark + 'a6');
+  }
+  ctx.restore();
+  const rim = ctx.createLinearGradient(0, -15, 0, 15);
+  [light, base, dark, light].forEach((color, i) => rim.addColorStop(i / 3, color));
+  spikes(15.35, 0.205, rim, 0.92);
+  line(ctx, 'M-3 5 Q0 1 3 5', INK, 1.45);
+}
+
+export function drawVirus(ctx, x, y, size, key, time) {
+  const image = tile('virus' + key, 44, 44, c => virusBody(c, key));
+  const phase = time * 2 + x / size * 3.7 + y / size * 1.3;
+  const sway = Math.sin(phase);
+  const blink = Math.cos(phase * 1.4) > 0.997;
+  ctx.save();
+  ctx.translate(x + size / 2, y + size / 2);
+  ctx.scale(size / CELL, size / CELL);
+  ctx.rotate(sway * 0.05);
+  ctx.drawImage(image, -22, -22, 44, 44);
+  ctx.lineCap = 'round';
+  for (const side of [-1, 1]) {
+    ctx.save();
+    ctx.scale(side, 1);
+    if (blink) {
+      line(ctx, 'M1 0 L6 -1', INK, 1.6);
+    } else {
+      oval(ctx, 3.35, -0.8, 2.93, 3.07, INK);
+      oval(ctx, 3.35, -0.8, 2.55, 2.7, '#fffaff');
+      const pupil = 2.72 + side * 0.42 * sway;
+      oval(ctx, pupil, -0.55, 1.39, 1.67, '#201126');
+      oval(ctx, pupil - 0.36, -1.13, 0.45, 0.52, 'white');
+    }
+    line(ctx, 'M1 -2.9 Q3.7 -3.9 6 -4.5', '#32122b', 1.65);
+    ctx.restore();
+  }
+  ctx.restore();
+}
+
+const star = new Path2D('M0 -1 Q.1 -.1 1 0 Q.1 .1 0 1 Q-.1 .1 -1 0 Q-.1 -.1 0 -1');
+
+export function drawBurst(ctx, cx, cy, size, key, progress) {
+  const color = CANDY[key].base;
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.scale(size / CELL, size / CELL);
+  ctx.globalAlpha = 1 - progress;
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.arc(0, 0, 8 + 12 * progress, 0, TAU);
+  ctx.stroke();
+  for (let j = 0; j < 8; j++) {
+    ctx.save();
+    ctx.rotate(j * TAU / 8 + cy / size);
+    ctx.translate(5 + progress * (20 + j * 3), 0);
+    const r = j % 2 ? 5 : 8;
+    ctx.scale(r, r);
+    ctx.fillStyle = j % 2 ? '#fffaff' : color;
+    ctx.fill(star);
+    ctx.restore();
   }
   ctx.restore();
 }
