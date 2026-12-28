@@ -140,11 +140,6 @@ body.pill-popper .pair-touch {
   background: linear-gradient(#1b485c, #0b2436);
 }
 
-.pill-popper .pair-touch .pair-next .preview-canvas {
-  width: clamp(50px, 17vw, 88px);
-  object-fit: contain;
-}
-
 .pill-popper .key-hints {
   display: grid;
   grid-template-columns: 1fr;

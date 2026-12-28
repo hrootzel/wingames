@@ -173,10 +173,6 @@
   background: linear-gradient(#1b485c, #0b2436);
 }
 
-.puzzle-puncher .pair-touch .pair-next .preview-canvas {
-  object-fit: contain;
-}
-
 @media (max-width: 900px) {
   .subtitle,
   .hud {

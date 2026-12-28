@@ -40,13 +40,16 @@
 .pair-touch button:hover { transform: none; }
 .pair-info {
   grid-area: info;
-  display: flex;
+  display: grid;
+  grid-template: "menu stats next" auto / auto 1fr auto;
   align-items: center;
-  justify-content: space-between;
+  justify-items: center;
   gap: 5px;
   margin: auto;
   width: min(100%, 680px);
 }
+.pair-menu { grid-area: menu; }
+.pair-stats { grid-area: stats; }
 .pair-stats .quick-stats {
   display: grid;
   grid-template-columns: auto auto;
@@ -64,17 +67,29 @@
   justify-content: center;
   gap: 4px;
 }
+.pair-next {
+  grid-area: next;
+  padding: 4px 8px;
+  border: 1px solid #b4e0ff40;
+  border-radius: 12px;
+  background: #080e243d;
+}
 .pair-next::before {
   content: "Next";
-  font-size: 10px;
+  font-size: 12px;
+  font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 1px;
   color: #bbdae7;
 }
 .pair-touch .pair-next .preview-canvas {
-  width: clamp(42px, 12vw, 72px);
+  width: auto;
+  height: clamp(78px, 12dvh, 120px);
   max-width: none;
   margin: 0;
+}
+.pill-popper .pair-next .preview-canvas {
+  width: clamp(110px, 32vw, 156px);
   height: auto;
 }
 .pair-touch .pair-menu button { font-size: 13px; padding-inline: 8px; }
@@ -100,13 +115,6 @@
   color: #bcd5e4;
 }
 .pair-hint:not([hidden]) + #status { display: none; }
-.pair-next .preview-canvas {
-  object-fit: cover;
-}
-.pair-touch .pair-next:has(#next2-canvas) .preview-canvas {
-  height: clamp(48px, 7dvh, 76px);
-  width: clamp(36px, 10vw, 56px);
-}
 .pair-touch .pair-next:has(#next2-canvas) #next2-canvas { opacity: 0.72; }
 .pair-break {
   position: absolute;
@@ -151,25 +159,30 @@
 }
 
 @media (max-width: 500px) {
+  .pair-info { grid-template: "stats next" auto "menu next" auto / 1fr auto; }
+  .pair-info:has(.preview-canvas[hidden]) { grid-template: "menu stats" auto / auto 1fr; }
   .pair-next::before { display: none; }
   .pair-touch .pair-menu button { padding-inline: 5px; font-size: 12px; }
   .pair-stats .quick-stats { column-gap: 5px; }
 }
-@media (max-width: 370px) {
-  .pair-touch .pair-next .preview-canvas { width: 36px; }
-  .pair-stats .quick-stats > div:has(#pieces) { display: none; }
-}
 @media (orientation: landscape) {
   .pair-touch {
+    --side-width: max(132px, 17vw);
     grid-template:
-      "info play message" minmax(0, 1fr) / 1fr min(65vw, calc(100vw - 240px)) 1fr;
+      "stats play next" 1fr
+      "menu play message" 1fr / var(--side-width) minmax(0, 1fr) var(--side-width);
+    justify-items: center;
   }
-  .pair-info { flex-direction: column; margin: 0; justify-content: center; }
+  .pair-info { display: contents; }
+  .pair-play { justify-self: stretch; }
+  .pair-stats { align-self: end; }
+  .pair-menu { align-self: start; }
   .pair-stats .quick-stats { font-size: clamp(11px, 2.1dvh, 16px); }
   .pair-next::before { display: none; }
-  .pair-touch .pair-next .preview-canvas { width: clamp(44px, 14dvh, 88px); }
-  .pair-message { align-self: center; }
-  .pair-touch .pair-next:has(#next2-canvas) .preview-canvas { width: 40px; }
+  .pair-next { align-self: start; padding: 4px; }
+  .pair-touch .pair-next .preview-canvas { height: min(26dvh, 12vw, 120px); }
+  .pill-popper .pair-next .preview-canvas { width: min(16vw, 156px); height: auto; }
+  .pair-message { align-self: start; }
   .pair-break { max-height: 94%; }
 }
 @media (orientation: landscape) and (max-width: 640px) {
