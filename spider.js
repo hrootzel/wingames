@@ -1,6 +1,6 @@
 import { createSession } from './card_session.js';
 import { tableauHint, stockHint } from './card_hints.js';
-import { motionEnabled } from './card_effects.js';
+import { motionEnabled, invalidMove } from './card_effects.js';
 // Spider Solitaire in plain JS, reusing the card rendering styles from solitaire.
 // Click or drag suited descending runs; deal adds one card to each column.
 
@@ -376,6 +376,7 @@ function moveSelectionTo(colIdx, fromDrag = false) {
   if (moving.length === 0) return false;
   if (!canDropOn(state.tableau[colIdx], moving[0])) {
     if (!fromDrag) {
+      invalidMove();
       sfx.play(BANK_SPIDER, 'invalid');
     }
     return false;
@@ -417,35 +418,33 @@ function checkCompletedRuns(colIdx) {
     const cur = stack[i];
     const prev = stack[i - 1];
     if (!prev.faceUp || !cur.faceUp || prev.value !== cur.value + 1 || prev.suit !== cur.suit) break;
-    {
-      run += 1;
-      if (run === 13) {
-        const suit = prev.suit;
-        const runCards = stack.slice(i - 1);
-        if (motionEnabled()) {
-          const slot = completedAcesEl.children[state.completed];
-          const start = tableauEl.children[colIdx].getBoundingClientRect();
-          const end = slot.getBoundingClientRect();
-          const marker = buildCardVisual(runCards.at(-1));
-          marker.classList.add('collected-run');
-          marker.style.left = start.left + 'px';
-          marker.style.top = start.top + 'px';
-          document.body.append(marker);
-          marker.animate([{ opacity: 1 }, {
-            translate: (end.left - start.left) + 'px ' + (end.top - start.top) + 'px', opacity: .2,
-          }], { duration: 290, easing: 'ease-in' }).onfinish = () => marker.remove();
-        }
-        // remove run
-        state.tableau[colIdx] = stack.slice(0, i - 1);
-        state.completed += 1;
-        if (!state.completedRuns) state.completedRuns = [];
-        state.completedRuns.push(suit);
-        if (!state.completedCards) state.completedCards = [];
-        state.completedCards.push(...runCards);
-        const newTop = state.tableau[colIdx][state.tableau[colIdx].length - 1];
-        if (newTop) newTop.faceUp = true;
-        return suit;
+    run += 1;
+    if (run === 13) {
+      const suit = prev.suit;
+      const runCards = stack.slice(i - 1);
+      if (motionEnabled()) {
+        const slot = completedAcesEl.children[state.completed];
+        const start = tableauEl.children[colIdx].getBoundingClientRect();
+        const end = slot.getBoundingClientRect();
+        const marker = buildCardVisual(runCards.at(-1));
+        marker.classList.add('collected-run');
+        marker.style.left = start.left + 'px';
+        marker.style.top = start.top + 'px';
+        document.body.append(marker);
+        marker.animate([{ opacity: 1 }, {
+          translate: (end.left - start.left) + 'px ' + (end.top - start.top) + 'px', opacity: .2,
+        }], { duration: 290, easing: 'ease-in' }).onfinish = () => marker.remove();
       }
+      // remove run
+      state.tableau[colIdx] = stack.slice(0, i - 1);
+      state.completed += 1;
+      if (!state.completedRuns) state.completedRuns = [];
+      state.completedRuns.push(suit);
+      if (!state.completedCards) state.completedCards = [];
+      state.completedCards.push(...runCards);
+      const newTop = state.tableau[colIdx][state.tableau[colIdx].length - 1];
+      if (newTop) newTop.faceUp = true;
+      return suit;
     }
   }
   return null;
@@ -455,11 +454,13 @@ function dealFromStock() {
   unlockAudio();
   if (state.stock.length === 0) {
     updateStatus('No more deals.');
+    invalidMove();
     sfx.play(BANK_SPIDER, 'invalid');
     return;
   }
   if (state.tableau.some((col) => col.length === 0)) {
     updateStatus('Cannot deal: empty column present.');
+    invalidMove();
     sfx.play(BANK_SPIDER, 'invalid');
     return;
   }
@@ -577,6 +578,7 @@ function attemptDrop(clientX, clientY) {
   }
   if (!handled) {
     if (selection) {
+      invalidMove();
       sfx.play(BANK_SPIDER, 'invalid');
     }
     selection = null;
@@ -650,7 +652,6 @@ function attachEvents() {
   stockEl.addEventListener('click', () => {
     dealFromStock();
   });
-
 
   // Initialize layout system
   cardLayout.init({

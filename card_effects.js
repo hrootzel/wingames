@@ -58,3 +58,10 @@ export function clearEffects(elements) {
   document.querySelectorAll('.spark').forEach(el => el.remove());
   for (const el of elements) el.getAnimations().forEach(animation => animation.cancel());
 }
+
+export function invalidMove() {
+  if (!motionEnabled()) return;
+  const target = document.querySelector('.board .selected') || document.querySelector('.board');
+  target?.animate([{ translate: '0' }, { translate: '-3px' }, { translate: '3px' }, { translate: '0' }],
+    { duration: 140 });
+}

@@ -1,4 +1,4 @@
-﻿import { formatCardLabel as label, cardColor } from './card_renderer.js';
+import { formatCardLabel as label, cardColor } from './card_renderer.js';
 
 export function stockHint(message = 'Draw from the stock.') {
   return { source: '#stock', message };

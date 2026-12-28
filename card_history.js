@@ -1,4 +1,4 @@
-﻿// A deal has one fixed card catalogue. Snapshots only need the ID and
+// A deal has one fixed card catalogue. Snapshots only need the ID and
 // orientation of each card. IDs start at zero, so use signed (id + 1).
 export class DealHistory {
   constructor(state, saved) {

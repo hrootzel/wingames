@@ -49,7 +49,6 @@ function deal() {
   return { pyramid, stock: deck, waste: [wasteCard], score: 0, moves: 0 };
 }
 
-
 function newGame() {
   session.abandon();
   state = deal();
@@ -78,7 +77,6 @@ function removePyramidCard(r, c) {
 function removeWasteTop() {
   return state.waste.pop();
 }
-
 
 function trySelect(loc) {
   if (pyramidEmpty()) return;
@@ -150,7 +148,6 @@ function flipStock() {
   statusEl.textContent = 'Drew a card.';
   checkWin();
 }
-
 
 function pyramidEmpty() {
   for (let r = 0; r < ROWS; r++) {

@@ -25,7 +25,7 @@ export function bindCardSettings({ storageKey, onRedeal } = {}) {
   const dialog = document.getElementById('options-modal');
   const open = document.getElementById('options');
   const close = document.getElementById('options-close');
-  const controls = [...dialog.querySelectorAll('select:not(#deck-style), input[type=checkbox]')];
+  const controls = [...dialog.querySelectorAll('select:not(#deck-style), input[type=checkbox]:not([data-solitaire-preference])')];
   const rules = controls.filter(control => control.hasAttribute('data-redeal'));
   const original = new Map();
   if (storageKey) {
