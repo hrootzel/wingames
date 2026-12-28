@@ -104,6 +104,30 @@ for (const [game, [selector, count, columns]] of Object.entries(games)) {
   });
 }
 
+test('suit paths fit inside their SVG viewports in every deck', async ({ page }) => {
+  await page.goto('/tests/card_renderer.test.html');
+  const clipped = await page.evaluate(async () => {
+    const { CardRenderer, SUITS } = await import('/card_renderer.js');
+    const { DECKS } = await import('/card_decks.js');
+    const failures = [];
+    for (const deck of Object.keys(DECKS)) {
+      const renderer = new CardRenderer({ deck });
+      for (const suit of SUITS) {
+        const svg = renderer.suitIcon(suit, 'pip');
+        document.body.append(svg);
+        const box = svg.viewBox.baseVal;
+        const ink = svg.getBBox();
+        if (ink.x < box.x || ink.y < box.y ||
+            ink.x + ink.width > box.x + box.width ||
+            ink.y + ink.height > box.y + box.height) failures.push({ deck, suit });
+        svg.remove();
+      }
+    }
+    return failures;
+  });
+  expect(clipped).toEqual([]);
+});
+
 test('Masques renders a distinct two-way inline portrait for every court card', async ({ page }) => {
   await page.goto('/tests/card_renderer.test.html');
   const portraits = await page.evaluate(async () => {
@@ -237,6 +261,39 @@ async function dealRanks(page, ranks) {
     Math.random = () => draws.shift() ?? 0.99999;
   }, ranks);
 }
+
+test('Pyramid respects Show valid moves while selecting pyramid and waste cards', async ({ page }) => {
+  const covered = [7, 8, 9, 10, 11, 12, 13];
+  await dealRanks(page, [...covered, ...covered, ...covered, 1, 12, 2, 3, 4, 5, 13, 11]);
+  await page.goto('/pyramid.html');
+  const base = page.locator('#pyramid .card[data-r="6"]');
+  const waste = page.locator('#waste .card');
+  const hints = page.locator('.card.playable');
+  async function setHints(enabled) {
+    await page.locator('#options').click();
+    await page.locator('#opt-show-hints').setChecked(enabled);
+    await page.locator('#options-close').click();
+  }
+
+  await base.nth(0).click();
+  await expect(hints).toHaveCount(0);
+  await base.nth(2).click();
+  await expect(hints).toHaveCount(0);
+  await setHints(true);
+  await expect(base.nth(2)).toHaveClass(/selected/);
+  await expect(hints).toHaveCount(1);
+  await expect(waste).toHaveClass(/playable/);
+  await base.nth(2).click();
+  await expect(hints).toHaveCount(5);
+  await waste.click();
+  await expect(hints).toHaveCount(1);
+  await expect(base.nth(2)).toHaveClass(/playable/);
+  await setHints(false);
+  await expect(hints).toHaveCount(0);
+  await expect(waste).toHaveClass(/selected/);
+  await base.nth(2).click();
+  await expect(waste).toHaveCount(0);
+});
 
 test('Pyramid preserves the victory message after the last removal', async ({ page }) => {
   const pairs = [1, 12, 2, 11, 3, 10, 4, 9, 5, 8, 6, 7];

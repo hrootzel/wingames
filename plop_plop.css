@@ -245,10 +245,6 @@ body.plopplop .pair-touch {
   background: linear-gradient(#474079, #282457);
 }
 
-.plopplop .pair-touch .pair-next .preview-canvas {
-  width: clamp(54px, 17vw, 90px);
-}
-
 @media (max-width: 900px) {
   .plopplop .subtitle,
   .plopplop .hud {

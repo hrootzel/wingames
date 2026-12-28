@@ -2,6 +2,27 @@ import { test, expect } from '@playwright/test';
 
 test.use({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } });
 
+for (const name of ['blocks', 'plop_plop', 'puzzle_puncher', 'pill_popper']) {
+  test(name + ' keeps touch previews large and at the upper right', async ({ page }) => {
+    if (name === 'blocks') {
+      await page.addInitScript(() => localStorage.setItem('blocks.showPreview', 'true'));
+    }
+    await page.goto('/' + name + '.html');
+    const previews = page.locator('.pair-next canvas');
+    await expect(previews).toHaveCount(name === 'puzzle_puncher' ? 2 : 1);
+    for (const [width, height] of [[320, 568], [390, 844], [800, 1100], [844, 390]]) {
+      await page.setViewportSize({ width, height });
+      for (const preview of await previews.all()) {
+        await expect(preview).toBeInViewport({ ratio: 0.99 });
+        const box = await preview.boundingBox();
+        expect(box.x).toBeGreaterThan(width / 2);
+        expect(box.y).toBeLessThan(height * 0.1);
+        expect(Math.max(box.width, box.height)).toBeGreaterThanOrEqual(width === 320 ? 75 : 95);
+      }
+    }
+  });
+}
+
 for (const name of ['plop_plop', 'puzzle_puncher', 'pill_popper']) {
   test(name + ' Option A gestures, Option B split controls, multi-touch and settings', async ({ page }) => {
     // Inspect the running module without exposing game state in production.
