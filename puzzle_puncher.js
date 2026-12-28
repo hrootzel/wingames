@@ -770,11 +770,14 @@ function countClearCells(toClear) {
 }
 
 function clearCells(toClear) {
+  const cleared = [];
   for (const key of toClear) {
     const [r, c] = key.split(',').map(Number);
+    cleared.push({ row: r, col: c });
     game.board.cells[r][c] = makeEmptyCell();
   }
   invalidatePowerRects();
+  return cleared;
 }
 
 function chainBonusFor(chainIndex) {
@@ -825,23 +828,28 @@ function addBanner(text, life = 700) {
   game.fx.banners.push({ text, life, ttl: life });
 }
 
-function triggerClearFx(total, chainIndex) {
+function triggerClearFx(cleared, triggers, chainIndex) {
+  const total = cleared.length;
   game.fx.hitstop = Math.max(game.fx.hitstop, chainIndex >= 2 ? 75 : 45);
   game.fx.shake = Math.min(14, game.fx.shake + 2 + chainIndex * 1.4 + total * 0.1);
-  game.fx.waves.push({
-    cx: view.boardLeft + view.boardWidth / 2,
-    cy: view.boardTop + view.boardHeight / 2,
-    life: 420,
-    ttl: 420,
-    maxR: 190,
-  });
+  for (const { row, col } of triggers) {
+    game.fx.waves.push({
+      cx: cellToX(col) + view.cellSize / 2,
+      cy: cellToY(row) + view.cellSize / 2,
+      life: 420,
+      ttl: 420,
+      maxR: 190,
+    });
+  }
   const particleCount = Math.min(50, 8 + total * 3 + chainIndex * 4);
   for (let i = 0; i < particleCount; i++) {
+    // Spread the capped particle budget across all cleared regions.
+    const { row, col } = cleared[Math.floor(i * total / particleCount)];
     const ang = game.rng.next() * Math.PI * 2;
     const speed = 0.03 + game.rng.next() * 0.12;
     game.fx.particles.push({
-      x: view.boardLeft + view.boardWidth * (0.2 + game.rng.next() * 0.6),
-      y: view.boardTop + view.boardHeight * (0.2 + game.rng.next() * 0.6),
+      x: cellToX(col) + view.cellSize * (0.25 + game.rng.next() * 0.5),
+      y: cellToY(row) + view.cellSize * (0.25 + game.rng.next() * 0.5),
       vx: Math.cos(ang) * speed,
       vy: Math.sin(ang) * speed,
       life: 420 + game.rng.int(240),
@@ -1013,7 +1021,7 @@ function resolveBoard(dt) {
   if (game.pendingDiamond && game.pendingDiamond.type === 'TRIGGER') {
     const toClear = collectColorClear(game.pendingDiamond.color, game.pendingDiamond);
     const counts = countClearCells(toClear);
-    clearCells(toClear);
+    const cleared = clearCells(toClear);
     clearPowerRects();
     const totalCleared = counts.normal + counts.crash + counts.power + counts.diamond + counts.garbage;
     const chainIndex = resolve.chainIndex;
@@ -1026,7 +1034,7 @@ function resolveBoard(dt) {
     sfx.play(BANK_PUZZLEPUNCHER, 'diamond', { cleared: totalCleared, chain: chainIndex, chainIndex });
     sfx.play(BANK_PUZZLEPUNCHER, 'clear', { cleared: totalCleared, chain: chainIndex, chainIndex });
     scoreEvent(counts, chainIndex, true);
-    triggerClearFx(totalCleared, chainIndex);
+    triggerClearFx(cleared, [game.pendingDiamond], chainIndex);
     applyPressureRelief(counts, chainIndex);
     game.pendingDiamond = null;
     resolve.resolved = true;
@@ -1041,7 +1049,7 @@ function resolveBoard(dt) {
   if (triggers.length > 0) {
     const toClear = collectCrashClear(triggers);
     const counts = countClearCells(toClear);
-    clearCells(toClear);
+    const cleared = clearCells(toClear);
     clearPowerRects();
     const totalCleared = counts.normal + counts.crash + counts.power + counts.diamond + counts.garbage;
     const chainIndex = resolve.chainIndex;
@@ -1053,7 +1061,7 @@ function resolveBoard(dt) {
     }
     sfx.play(BANK_PUZZLEPUNCHER, 'clear', { cleared: totalCleared, chain: chainIndex, chainIndex });
     scoreEvent(counts, chainIndex, false);
-    triggerClearFx(totalCleared, chainIndex);
+    triggerClearFx(cleared, triggers, chainIndex);
     applyPressureRelief(counts, chainIndex);
     resolve.resolved = true;
     resolve.chainIndex += 1;

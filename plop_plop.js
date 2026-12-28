@@ -255,12 +255,14 @@ function triggerClearFx(clearedCount, chainIndex, distinctColors) {
   fx.pulse = Math.min(1.2, fx.pulse + 0.3 + chainIndex * 0.08 + distinctColors * 0.06);
   const particleCount = Math.min(44, 9 + clearedCount * 2 + chainIndex * 4);
   for (let i = 0; i < particleCount; i++) {
+    // Sample across the entire pop, including distant groups and adjacent garbage.
+    const { row, col } = game.popCells[Math.floor(i * game.popCells.length / particleCount)];
     const ang = game.rng.next() * Math.PI * 2;
     const speed = 24 + game.rng.next() * 86 + chainIndex * 8;
     const hue = (190 + game.rng.next() * 90 + chainIndex * 8) % 360;
     fx.particles.push({
-      x: view.boardLeft + view.boardWidth * (0.16 + game.rng.next() * 0.68),
-      y: view.boardTop + view.boardHeight * (0.18 + game.rng.next() * 0.64),
+      x: view.colCenterX[col] + (game.rng.next() - 0.5) * view.cellSize * 0.5,
+      y: view.rowCenterY[row] + (game.rng.next() - 0.5) * view.cellSize * 0.5,
       vx: Math.cos(ang) * speed,
       vy: Math.sin(ang) * speed - 36,
       life: 260 + game.rng.next() * 420,
@@ -1000,19 +1002,17 @@ const sparkle = new Path2D('M0 -1 Q.1 -.1 1 0 Q.1 .1 0 1 Q-.1 .1 -1 0 Q-.1 -.1 0
 function drawEffects() {
   const pulse = game.fx.pulse;
   if (pulse > 0) {
-    const spread = 36 + pulse * 36;
-    const glow = ctx.createRadialGradient(
-      view.boardLeft + view.boardWidth / 2,
-      view.boardTop + view.boardHeight / 2,
-      44,
-      view.boardLeft + view.boardWidth / 2,
-      view.boardTop + view.boardHeight / 2,
-      view.boardWidth * 0.68 + spread
-    );
+    const radius = view.cellSize * (1 + pulse * 0.4);
+    const glow = ctx.createRadialGradient(0, 0, 0, 0, 0, radius);
     glow.addColorStop(0, `rgba(144, 251, 226, ${0.2 * pulse})`);
     glow.addColorStop(1, 'rgba(144, 251, 226, 0)');
     ctx.fillStyle = glow;
-    ctx.fillRect(view.boardLeft, view.boardTop, view.boardWidth, view.boardHeight);
+    for (const { row, col } of game.popCells) {
+      ctx.save();
+      ctx.translate(view.colCenterX[col], view.rowCenterY[row]);
+      ctx.fillRect(-radius, -radius, radius * 2, radius * 2);
+      ctx.restore();
+    }
   }
 
   // Pop animation: flash and shrink
