@@ -15,7 +15,7 @@ const optShowHints = document.getElementById('opt-show-hints');
 const cardRenderer = createGameCardRenderer(render);
 const cardLayout = new CardLayout();
 
-let state = null, selected = null, showHints = false;
+let state = null, selected = null;
 
 const ROWS = 7;
 
@@ -158,7 +158,7 @@ function pyramidEmpty() {
   return true;
 }
 
-function hasLegalMoves() {
+function exposedCards() {
   const free = [];
   for (let r = 0; r < ROWS; r++) {
     for (let c = 0; c <= r; c++) {
@@ -168,15 +168,16 @@ function hasLegalMoves() {
   const wasteTop = getWasteTop();
   if (wasteTop) free.push(wasteTop);
   
-  for (const card of free) {
-    if (card.value === 13) return true;
-  }
-  for (let i = 0; i < free.length; i++) {
-    for (let j = i + 1; j < free.length; j++) {
-      if (canPair(free[i].value, free[j].value)) return true;
-    }
-  }
-  return state.stock.length > 0;
+  return free;
+}
+
+function isPlayable(card, free) {
+  return card.value === 13 || free.some(other => canPair(card.value, other.value));
+}
+
+function hasLegalMoves() {
+  const free = exposedCards();
+  return state.stock.length > 0 || free.some(card => isPlayable(card, free));
 }
 
 function checkWin() {
@@ -193,9 +194,10 @@ function checkWin() {
 
 function render() {
   document.getElementById('flip-stock').disabled = !state.stock.length || pyramidEmpty();
-  renderPyramid();
+  const free = optShowHints.checked ? exposedCards() : null;
+  renderPyramid(free);
   renderStock();
-  renderWaste();
+  renderWaste(free);
   scoreEl.textContent = state.score;
   movesEl.textContent = state.moves;
   session.rendered();
@@ -208,13 +210,15 @@ function createSlot(attrs) {
   return slot;
 }
 
-function isPlayable(card) {
-  if (card.value === 13) return true;
-  if (selected && canPair(selected.card.value, card.value)) return true;
-  return false;
+function markExposedCard(el, card, free) {
+  el.style.pointerEvents = 'auto';
+  el.classList.toggle('selected', selected?.card === card);
+  el.classList.toggle('playable', !!free && (
+    selected ? canPair(selected.card.value, card.value) : isPlayable(card, free)
+  ));
 }
 
-function renderPyramid() {
+function renderPyramid(exposed) {
   pyramidEl.innerHTML = '';
   for (let r = 0; r < ROWS; r++) {
     for (let c = 0; c <= r; c++) {
@@ -228,10 +232,7 @@ function renderPyramid() {
         el.dataset.r = r;
         el.dataset.c = c;
         if (free) {
-          const isSelected = selected && selected.type === 'pyramid' && selected.r === r && selected.c === c;
-          el.classList.toggle('selected', isSelected);
-          el.classList.toggle('playable', !isSelected && (selected ? canPair(selected.card.value, card.value) : showHints && isPlayable(card)));
-          el.style.pointerEvents = 'auto';
+          markExposedCard(el, card, exposed);
         } else {
           el.style.pointerEvents = 'none';
         }
@@ -254,15 +255,13 @@ function renderStock() {
   stockEl.appendChild(count);
 }
 
-function renderWaste() {
+function renderWaste(exposed) {
   wasteEl.innerHTML = '';
   const top = getWasteTop();
   if (top) {
     const el = cardRenderer.getCardElement(top);
     cardRenderer.resetCardInlineStyles(el);
-    const isSelected = selected && selected.type === 'waste';
-    el.classList.toggle('selected', isSelected);
-    el.classList.toggle('playable', !isSelected && (selected ? canPair(selected.card.value, top.value) : showHints && isPlayable(top)));
+    markExposedCard(el, top, exposed);
     el.dataset.locType = 'waste';
     wasteEl.appendChild(el);
   }
@@ -300,8 +299,7 @@ const session = createSession({
 });
 
 bindCardSettings({ storageKey: 'wingames.pyramid' });
-showHints = optShowHints.checked;
-optShowHints.addEventListener('change', () => { showHints = optShowHints.checked; render(); });
+optShowHints.addEventListener('change', render);
 
 cardLayout.init({ constraints: [{ columns: 7, gapless: true, element: pyramidEl }], observeElements: [pyramidEl], onUpdate: () => state && render() });
 if (!session.resume()) newGame();
