@@ -104,6 +104,30 @@ for (const [game, [selector, count, columns]] of Object.entries(games)) {
   });
 }
 
+test('suit paths fit inside their SVG viewports in every deck', async ({ page }) => {
+  await page.goto('/tests/card_renderer.test.html');
+  const clipped = await page.evaluate(async () => {
+    const { CardRenderer, SUITS } = await import('/card_renderer.js');
+    const { DECKS } = await import('/card_decks.js');
+    const failures = [];
+    for (const deck of Object.keys(DECKS)) {
+      const renderer = new CardRenderer({ deck });
+      for (const suit of SUITS) {
+        const svg = renderer.suitIcon(suit, 'pip');
+        document.body.append(svg);
+        const box = svg.viewBox.baseVal;
+        const ink = svg.getBBox();
+        if (ink.x < box.x || ink.y < box.y ||
+            ink.x + ink.width > box.x + box.width ||
+            ink.y + ink.height > box.y + box.height) failures.push({ deck, suit });
+        svg.remove();
+      }
+    }
+    return failures;
+  });
+  expect(clipped).toEqual([]);
+});
+
 test('Masques renders a distinct two-way inline portrait for every court card', async ({ page }) => {
   await page.goto('/tests/card_renderer.test.html');
   const portraits = await page.evaluate(async () => {

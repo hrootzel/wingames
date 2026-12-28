@@ -1,18 +1,4 @@
-const masqueSuits = {
-  spades: 'M0 -15C-4 -10 -14 -4 -14 2C-14 10 -6 12 -2 7L-6 14H6L2 7C6 12 14 10 14 2C14 -4 4 -10 0 -15',
-  hearts: 'M0 14C-2 11 -14 3 -14 -5C-14 -14 -4 -16 0 -9C4 -16 14 -14 14 -5C14 3 2 11 0 14',
-  clubs: 'M-5 -3A8 8 0 1 1 5 -3A7.5 7.5 0 1 1 2 7L6 14H-6L-2 7A7.5 7.5 0 1 1 -5 -3',
-  diamonds: 'M0 -16L12 0L0 16L-12 0Z',
-};
-
-export function masqueSuitIcon(suit, className) {
-  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-  svg.setAttribute('viewBox', '-16 -16 32 32');
-  svg.setAttribute('class', className);
-  svg.setAttribute('aria-hidden', 'true');
-  svg.innerHTML = `<path fill="currentColor" d="${masqueSuits[suit]}"/>`;
-  return svg;
-}
+import { SUIT_PATHS } from './card_suits.js';
 
 const templates = new Map();
 
@@ -32,6 +18,12 @@ export function masquePortrait({ value, suit }) {
     templates.set(art, svg);
   }
   return templates.get(art).cloneNode(true);
+}
+
+// Center the shared 100-unit suit in a 27-unit square inside the medallion.
+function courtSeal(suit, x, y, fill) {
+  return `<path transform="translate(${x} ${y}) scale(.27) translate(-50 -50)"
+                fill="${fill}" d="${SUIT_PATHS[suit]}" />`;
 }
 
 // Only the upper half is stored. Each card gets its own rotated copy.
@@ -70,9 +62,7 @@ const portraits = {
       <path d="M144 63L166 59L160 100Q150 111 145 101Q142 94 155 92L158 73L147 76L141 90Q130 97 130 89Q131 84 140 82Z" fill="#201a26" stroke="#201a26" stroke-width="2" />
       <circle cx="40" cy="67" r="18" fill="#201a26" />
       <circle cx="40" cy="67" r="16" fill="#fff8e5" />
-      <g transform="translate(40 67) scale(.84)">
-        <path fill="#201a26" d="M-5 -3A8 8 0 1 1 5 -3A7.5 7.5 0 1 1 2 7L6 14H-6L-2 7A7.5 7.5 0 1 1 -5 -3" />
-      </g>
+      ${courtSeal('clubs', 40, 67, '#201a26')}
     `,
     diamonds: `
       <path d="M20 140V50L76 40L136 35L184 51V140Z" fill="#f1aa66" stroke="#201a26" stroke-width="3" />
@@ -109,9 +99,7 @@ const portraits = {
       <path d="M141 84L152 79L161 94L148 102L144 94L137 96Z" fill="#ffdfac" stroke="#201a26" stroke-width="2" />
       <circle cx="40" cy="67" r="18" fill="#201a26" />
       <circle cx="40" cy="67" r="16" fill="#fff8e5" />
-      <g transform="translate(40 67) scale(.84)">
-        <path fill="#c72436" d="M0 -16L12 0L0 16L-12 0Z" />
-      </g>
+      ${courtSeal('diamonds', 40, 67, '#c72436')}
     `,
     hearts: `
       <path d="M20 140V50L76 40L136 35L184 51V140Z" fill="#f1aa66" stroke="#201a26" stroke-width="3" />
@@ -148,9 +136,7 @@ const portraits = {
       <path d="M141 84L152 79L161 94L148 102L144 94L137 96Z" fill="#ffdfac" stroke="#201a26" stroke-width="2" />
       <circle cx="40" cy="67" r="18" fill="#201a26" />
       <circle cx="40" cy="67" r="16" fill="#fff8e5" />
-      <g transform="translate(40 67) scale(.84)">
-        <path fill="#c72436" d="M0 14C-2 11 -14 3 -14 -5C-14 -14 -4 -16 0 -9C4 -16 14 -14 14 -5C14 3 2 11 0 14" />
-      </g>
+      ${courtSeal('hearts', 40, 67, '#c72436')}
     `,
     spades: `
       <path d="M20 140V50L76 40L136 35L184 51V140Z" fill="#74b7ba" stroke="#201a26" stroke-width="3" />
@@ -185,9 +171,7 @@ const portraits = {
       <path d="M144 63L166 59L160 100Q150 111 145 101Q142 94 155 92L158 73L147 76L141 90Q130 97 130 89Q131 84 140 82Z" fill="#201a26" stroke="#201a26" stroke-width="2" />
       <circle cx="40" cy="67" r="18" fill="#201a26" />
       <circle cx="40" cy="67" r="16" fill="#fff8e5" />
-      <g transform="translate(40 67) scale(.84)">
-        <path fill="#201a26" d="M0 -15C-4 -10 -14 -4 -14 2C-14 10 -6 12 -2 7L-6 14H6L2 7C6 12 14 10 14 2C14 -4 4 -10 0 -15" />
-      </g>
+      ${courtSeal('spades', 40, 67, '#201a26')}
     `,
   },
   12: {
@@ -248,9 +232,7 @@ const portraits = {
       <path fill="#c72436" d="M150 80L165 79L159 85Z" />
       <circle cx="32" cy="62" r="18" fill="#201a26" />
       <circle cx="32" cy="62" r="16" fill="#fff8e5" />
-      <g transform="translate(32 62) scale(.84)">
-        <path fill="#201a26" d="M-5 -3A8 8 0 1 1 5 -3A7.5 7.5 0 1 1 2 7L6 14H-6L-2 7A7.5 7.5 0 1 1 -5 -3" />
-      </g>
+      ${courtSeal('clubs', 32, 62, '#201a26')}
     `,
     diamonds: `
       <path d="M24 140Q13 103 41 75C52 30 71 12 99 14Q146 7 155 63L178 140Z" fill="#b62d46" stroke="#201a26" stroke-width="3" />
@@ -295,9 +277,7 @@ const portraits = {
       <path d="M141 86Q119 112 141 113Q159 112 141 86Z" fill="#83cbb5" stroke="#201a26" stroke-width="3" />
       <circle cx="165" cy="58" r="18" fill="#201a26" />
       <circle cx="165" cy="58" r="16" fill="#fff8e5" />
-      <g transform="translate(165 58) scale(.84)">
-        <path fill="#c72436" d="M0 -16L12 0L0 16L-12 0Z" />
-      </g>
+      ${courtSeal('diamonds', 165, 58, '#c72436')}
     `,
     hearts: `
       <path d="M24 140Q13 103 41 75C52 30 71 12 99 14Q146 7 155 63L178 140Z" fill="#e54239" stroke="#201a26" stroke-width="3" />
@@ -342,9 +322,7 @@ const portraits = {
       <path d="M141 86Q119 112 141 113Q159 112 141 86Z" fill="#83cbb5" stroke="#201a26" stroke-width="3" />
       <circle cx="165" cy="58" r="18" fill="#201a26" />
       <circle cx="165" cy="58" r="16" fill="#fff8e5" />
-      <g transform="translate(165 58) scale(.84)">
-        <path fill="#c72436" d="M0 14C-2 11 -14 3 -14 -5C-14 -14 -4 -16 0 -9C4 -16 14 -14 14 -5C14 3 2 11 0 14" />
-      </g>
+      ${courtSeal('hearts', 165, 58, '#c72436')}
     `,
     spades: `
       <path d="M24 140Q13 103 41 75C52 30 71 12 99 14Q146 7 155 63L178 140Z" fill="#3459a2" stroke="#201a26" stroke-width="3" />
@@ -403,9 +381,7 @@ const portraits = {
       <path fill="#c72436" d="M150 80L165 79L159 85Z" />
       <circle cx="32" cy="62" r="18" fill="#201a26" />
       <circle cx="32" cy="62" r="16" fill="#fff8e5" />
-      <g transform="translate(32 62) scale(.84)">
-        <path fill="#201a26" d="M0 -15C-4 -10 -14 -4 -14 2C-14 10 -6 12 -2 7L-6 14H6L2 7C6 12 14 10 14 2C14 -4 4 -10 0 -15" />
-      </g>
+      ${courtSeal('spades', 32, 62, '#201a26')}
     `,
   },
   13: {
@@ -446,9 +422,7 @@ const portraits = {
       <circle cx="37" cy="124" r="8" fill="#ffbe29" />
       <circle cx="165" cy="77" r="18" fill="#201a26" />
       <circle cx="165" cy="77" r="16" fill="#fff8e5" />
-      <g transform="translate(165 77) scale(.84)">
-        <path fill="#201a26" d="M-5 -3A8 8 0 1 1 5 -3A7.5 7.5 0 1 1 2 7L6 14H-6L-2 7A7.5 7.5 0 1 1 -5 -3" />
-      </g>
+      ${courtSeal('clubs', 165, 77, '#201a26')}
     `,
     diamonds: `
       <path d="M20 140V93Q47 34 103 64Q139 41 183 86V140Z" fill="#b62d46" stroke="#201a26" stroke-width="3" />
@@ -487,9 +461,7 @@ const portraits = {
       <circle cx="37" cy="124" r="8" fill="#ffbe29" />
       <circle cx="165" cy="77" r="18" fill="#201a26" />
       <circle cx="165" cy="77" r="16" fill="#fff8e5" />
-      <g transform="translate(165 77) scale(.84)">
-        <path fill="#c72436" d="M0 -16L12 0L0 16L-12 0Z" />
-      </g>
+      ${courtSeal('diamonds', 165, 77, '#c72436')}
     `,
     hearts: `
       <path d="M20 140V93Q47 34 103 64Q139 41 183 86V140Z" fill="#e54239" stroke="#201a26" stroke-width="3" />
@@ -528,9 +500,7 @@ const portraits = {
       <circle cx="37" cy="124" r="8" fill="#ffbe29" />
       <circle cx="165" cy="77" r="18" fill="#201a26" />
       <circle cx="165" cy="77" r="16" fill="#fff8e5" />
-      <g transform="translate(165 77) scale(.84)">
-        <path fill="#c72436" d="M0 14C-2 11 -14 3 -14 -5C-14 -14 -4 -16 0 -9C4 -16 14 -14 14 -5C14 3 2 11 0 14" />
-      </g>
+      ${courtSeal('hearts', 165, 77, '#c72436')}
     `,
     spades: `
       <path d="M20 140V93Q47 34 103 64Q139 41 183 86V140Z" fill="#3459a2" stroke="#201a26" stroke-width="3" />
@@ -569,9 +539,7 @@ const portraits = {
       <circle cx="37" cy="124" r="8" fill="#ffbe29" />
       <circle cx="165" cy="77" r="18" fill="#201a26" />
       <circle cx="165" cy="77" r="16" fill="#fff8e5" />
-      <g transform="translate(165 77) scale(.84)">
-        <path fill="#201a26" d="M0 -15C-4 -10 -14 -4 -14 2C-14 10 -6 12 -2 7L-6 14H6L2 7C6 12 14 10 14 2C14 -4 4 -10 0 -15" />
-      </g>
+      ${courtSeal('spades', 165, 77, '#201a26')}
     `,
   },
 };
